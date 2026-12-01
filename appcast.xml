@@ -6,38 +6,45 @@
     <description>XKey - Vietnamese Input Method for macOS</description>
     <language>vi</language>
     <item>
-      <title>Version 1.2.31 (Build 20261126.1)</title>
-      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.31-20261126.1</link>
-      <sparkle:version>20261126.1</sparkle:version>
-      <sparkle:shortVersionString>1.2.31</sparkle:shortVersionString>
+      <title>Version 1.2.32 (Build 20261201)</title>
+      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.32-20261201</link>
+      <sparkle:version>20261201</sparkle:version>
+      <sparkle:shortVersionString>1.2.32</sparkle:shortVersionString>
       <description><![CDATA[
         <p><h2>What's New</h2></p>
-<p>perf(telex): keep the literal guard off the keystroke hot path</p>
-<p>The early literal guard added in 6e85962 ran the word string build, the</p>
-<p>user/dictionary lookups and a file-attribute stat (isDictionaryLoaded -></p>
-<p>FileManager.attributesOfItem) on every keystroke before the structural</p>
-<p>check — 18.01 us/keystroke vs the 6.6 us perf gate (baseline 2.19).</p>
+<p>fix(telex): không phát lại phím đã bị undo khi guard khôi phục từ</p>
+<p>Gõ "wirreguard" (Telex) hiển thị "wirreguard" thay vì "wireguard".</p>
+<p>"rr" đã undo dấu hỏi nên màn hình chỉ còn một "r" ("ưir"), nhưng khi từ</p>
+<p>trở nên không thể là tiếng Việt, early literal guard (6e85962) khôi phục</p>
+<p>toàn bộ keystroke gốc, kể cả phím "r" đã bị undo huỷ.</p>
 <ul>
-<li>Run deadStateReason() first; only a structurally dead word pays for the</li>
+<li>RawKeystroke.isEscaped: đánh dấu modifier bị undo huỷ (loại khỏi phép</li>
 </ul>
-<p>  word string and dictionary lookups. Decisions are unchanged: guard still</p>
-<p>  fires on dead ∧ letters>=2 ∧ not a dictionary/user-dictionary word.</p>
+<p>  so sánh bằng).</p>
 <ul>
-<li>Drop the isDictionaryLoaded stat: isValidWord already checks the user</li>
+<li>TypingBuffer.markLastModifierEscaped(keyCode:): chỉ đánh dấu modifier</li>
 </ul>
-<p>  dictionary and returns false when no dictionary is loaded.</p>
+<p>  còn nằm trên entry của nó, nên undo dd (đã gỡ modifier) không bị ảnh hưởng.</p>
 <ul>
-<li>Precompute valid prefixes of endConsonantTable and validSequences into</li>
+<li>VNEngine: nhánh vRestore đánh dấu phím bị huỷ trước insertKey;</li>
 </ul>
-<p>  static sets instead of rebuilding arrays per table row per keystroke.</p>
-<p>Measured after: ~2.3 us/keystroke (0.23 s per 100k keys), Release gate</p>
-<p>green; Debug suite and XKeyIM build pass.</p>
-<p>Ships as 1.2.31 (20261126.1): v1.2.30 already went out with the regression.</p>
-<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.31-20261126.1">Xem chi tiết trên GitHub</a></p>
+<p>  applyEarlyLiteralGuard bỏ qua các phím đã đánh dấu khi khôi phục.</p>
+<ul>
+<li>Khôi phục khi ngắt từ (restore-if-wrong-spelling) vẫn phát lại đủ phím</li>
+</ul>
+<p>  ("address" giữ nguyên).</p>
+<p>Thay đổi hành vi: từ tiếng Anh có "w" và phím dấu đôi giờ khớp với màn</p>
+<p>hình lúc gõ: "warrant" -> "warant", "warrior" -> "warior", "wassh" -> "wash".</p>
+<p>Gõ "rrr" để có "rr": "warrrant" -> "warrant".</p>
+<p>Test: testTelex<em>MarkUndoThenDeadFinal</em>KeepsEscapedText (Telex, Simple</p>
+<p>Telex 2; bật/tắt spell check). Full suite XKeyTests: 898 test, 881 pass,</p>
+<p>15 skip, 2 expected failure, 0 fail.</p>
+<p>Bump version lên 1.2.32 (20261201).</p>
+<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.32-20261201">Xem chi tiết trên GitHub</a></p>
       ]]></description>
-      <pubDate>Thu, 26 Nov 2026 16:19:25 +0000</pubDate>
+      <pubDate>Tue, 01 Dec 2026 04:46:04 +0000</pubDate>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.31-20261126.1/XKey.dmg" sparkle:version="20261126.1" sparkle:shortVersionString="1.2.31" length="11560182" type="application/octet-stream" sparkle:edSignature="RCahqHjNgqPLhsFEcbIV58MH2bIGJt9W0dNGUPOCfaD88vHSDWRDT7Ellqm9YryaKEghoblJ4oWBL4edwXwzCA==" />
+      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.32-20261201/XKey.dmg" sparkle:version="20261201" sparkle:shortVersionString="1.2.32" length="11570421" type="application/octet-stream" sparkle:edSignature="UpCkZIYVOumwsgi9bKTYxDbxscE014v8rgyCTw95N+TJMXf3xQn/OerpZJUpE+TWHSE3W8OImGiTO1yTt6XeBg==" />
     </item>
   </channel>
 </rss>
