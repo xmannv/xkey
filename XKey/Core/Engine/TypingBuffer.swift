@@ -23,6 +23,10 @@ struct RawKeystroke: Equatable {
     /// Excluded from value equality — it's an identity field, not a value-defining one.
     var entryId: UInt64
 
+    /// A modifier an undo cancelled (the first "r" of "rr"). Word-break restore still
+    /// replays it ("address"); the early literal guard skips it. Excluded from equality.
+    var isEscaped = false
+
     var asUInt32: UInt32 {
         UInt32(keyCode) | (isCaps ? TypingBuffer.CAPS_MASK : 0)
     }
@@ -509,6 +513,18 @@ final class TypingBuffer {
         let removed = entries[index].modifierKeystrokes.remove(at: modifierIndex)
         removeKeystrokeFromSequence(matching: removed)
         return removed
+    }
+
+    /// Flag the most recent modifier keystroke with `keyCode` as cancelled by an undo
+    /// ("ửi" + "r" -> "ưir"). Only a modifier still on its entry qualifies: the dd undo
+    /// already removed its modifier, so its base "d" is never flagged.
+    func markLastModifierEscaped(keyCode: UInt16) {
+        guard let idx = keystrokeSequence.lastIndex(where: { keystroke in
+            keystroke.keyCode == keyCode && entries.contains { entry in
+                entry.id == keystroke.entryId && entry.modifierKeystrokes.contains { $0.keyCode == keyCode }
+            }
+        }) else { return }
+        keystrokeSequence[idx].isEscaped = true
     }
 
     /// Remove one keystroke from `keystrokeSequence` whose `entryId`, keyCode and caps

@@ -3390,6 +3390,30 @@ class VNEngineTests: XCTestCase {
         }
     }
 
+    // MARK: - Mark undo ("rr") inside a word that later dies
+
+    /// "wirreguard": "rr" undoes the hỏi mark so the user sees "wir…". When the word
+    /// later becomes structurally dead ("…rd"), the early literal guard must not replay
+    /// the swallowed escape key and show "wirreguard".
+    func testTelex_MarkUndoThenDeadFinal_KeepsEscapedText() {
+        // Simple Telex 1 (2) has no standalone w, so "wir" never takes a mark there.
+        for inputType in [0, 3] {
+            for checkSpelling in [0, 1] {
+                engine.vInputType = inputType
+                engine.vCheckSpelling = checkSpelling
+                engine.reset()
+                var trace: [String] = []
+                for ch in "wirreguard" {
+                    let kc = VietnameseData.keyCode(for: ch) ?? 0
+                    _ = engine.processKey(character: ch, keyCode: kc, isUppercase: false)
+                    trace.append(engine.getCurrentWord())
+                }
+                XCTAssertEqual(engine.getCurrentWord(), "wireguard",
+                               "inputType=\(inputType) checkSpelling=\(checkSpelling) trace=\(trace)")
+            }
+        }
+    }
+
 }
 
 

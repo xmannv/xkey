@@ -633,6 +633,7 @@ class VNEngine {
         // so we should NOT insert it again. Only insert key for normal restore (undo mark).
         if hookState.code == UInt8(vRestore) && hookState.extCode != 5 {
             let undoDisabledKey = tempDisableKey
+            buffer.markLastModifierEscaped(keyCode: keyCode)
             insertKey(keyCode: keyCode, isCaps: isCaps)
             // insertKey's phonetic recheck ignores vowel clusters, so it would re-enable marks
             // after a circumflex undo ("queuee" + "s" → "queúe"). Keep the word literal.
@@ -3364,7 +3365,9 @@ extension VNEngine {
         let style: VNDictionaryManager.DictionaryStyle = SharedSettings.shared.modernStyle ? .dauMoi : .dauCu
         if VNDictionaryManager.shared.isValidWord(word, style: style) { return false }
 
-        var raw = buffer.getKeystrokeSequence()
+        // Skip keys an undo cancelled: the user saw "ưir" for "wirr", so the restored
+        // word is "wireguard", not "wirreguard".
+        var raw = buffer.getKeystrokeSequence().filter { !$0.isEscaped }
         guard !raw.isEmpty, !buffer.hasOverflow, raw.count <= VNEngine.MAX_BUFF else { return false }
         // A modifier key (Telex tone/modifier letters, z) is not stored as an entry, and
         // some of them are not recorded in the keystroke sequence either ("bejazz" + z).
