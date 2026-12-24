@@ -1121,7 +1121,9 @@ class VNEngine {
                 let isKeyW = isKeyW(keyCode: keyCode, inputType: vInputType)
                 
                 if isKeyDouble {
-                    insertAOE(keyCode: keyForAEO, isCaps: isCaps)
+                    withRawKey(keyCode, when: keyForAEO != keyCode) {
+                        insertAOE(keyCode: keyForAEO, isCaps: isCaps)
+                    }
                 } else if isKeyW {
                     // VNI special validation for key 7 and key 8:
                     // Key 7: horn (móc) for 'o' → 'ơ' and 'u' → 'ư'  
@@ -1163,7 +1165,9 @@ class VNEngine {
                         }
                     }
                     if shouldProcess {
-                        insertW(keyCode: keyForAEO, isCaps: isCaps)
+                        withRawKey(keyCode, when: keyForAEO != keyCode) {
+                            insertW(keyCode: keyForAEO, isCaps: isCaps)
+                        }
                     } else {
                         // Not a valid VNI combination - will be handled in the outer "if !isChanged" block
                         isChanged = false
@@ -1203,7 +1207,9 @@ class VNEngine {
                 
                 if hasValidVowel {
                     logCallback?("handleVowelKey: VNI fallback - applying horn/breve via insertW()")
-                    insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps)
+                    withRawKey(keyCode, when: true) {
+                        insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps)
+                    }
                     return
                 }
             }
@@ -1377,8 +1383,23 @@ class VNEngine {
     
     // MARK: - Insert Functions
 
+    private var rawKeyOverride: UInt16?
+
+    /// Preserves the physical VNI key (6/7/8) while dispatching a mapped Telex key to insertAOE/insertW
+    private func withRawKey(_ rawKey: UInt16, when mapped: Bool, _ body: () -> Void) {
+        guard mapped else {
+            body()
+            return
+        }
+        let previous = rawKeyOverride
+        rawKeyOverride = rawKey
+        defer { rawKeyOverride = previous }
+        body()
+    }
+
     /// Insert a new character into the buffer
     func insertKey(keyCode: UInt16, isCaps: Bool, isCheckSpelling: Bool = true) {
+        let keyCode = rawKeyOverride ?? keyCode
         let charDisplay = Self.keyCodeToChar(keyCode).map { " '\($0)'" } ?? ""
         logCallback?("insertKey: keyCode=\(keyCode)\(charDisplay), isCaps=\(isCaps), count=\(buffer.count)")
 
@@ -1422,6 +1443,7 @@ class VNEngine {
     /// though `recordKeystroke`'s auto-stamping would otherwise pin this to the last
     /// entry, not entries[index].
     func insertStateAt(index: Int, keyCode: UInt16, isCaps: Bool) {
+        let keyCode = rawKeyOverride ?? keyCode
         let stamped = buffer.addModifier(at: index, keystroke: RawKeystroke(keyCode: keyCode, isCaps: isCaps))
         buffer.recordKeystroke(stamped)
     }

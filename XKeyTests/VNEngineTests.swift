@@ -3414,6 +3414,176 @@ class VNEngineTests: XCTestCase {
         }
     }
 
+    // MARK: - VNI raw keystroke history in insertAOE / insertW
+
+    /// Typing VNI numeric modifiers (6/7/8) must record the raw digit in keystroke history,
+    /// not the mapped vowel/w key. Otherwise markLastModifierEscaped fails to match the digit
+    /// and applyEarlyLiteralGuard replays spurious letters (e.g. "loto60", "lotw0", "hoaa60").
+    func testVNI_RawKeyHistory_PreservesNumericModifiers() {
+        func simulateVNI(_ seq: String, checkSpelling: Int) -> String {
+            engine.reset()
+            engine.vInputType = 1
+            engine.vCheckSpelling = checkSpelling
+            var screen = ""
+            for ch in seq {
+                let kc = VietnameseData.keyCode(for: ch) ?? 0
+                let r = engine.processKey(character: ch, keyCode: kc, isUppercase: ch.isUppercase)
+                if r.shouldConsume {
+                    if r.backspaceCount > 0 {
+                        screen.removeLast(min(r.backspaceCount, screen.count))
+                    }
+                    screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                } else {
+                    screen.append(ch)
+                }
+            }
+            return screen
+        }
+
+        // Spell check OFF (default): all 6 repro cases
+        let casesSpellOff: [(String, String)] = [
+            ("lot660", "lot60"),
+            ("loto660", "loto60"),
+            ("lot60", "lot60"),
+            ("lot70", "lot70"),
+            ("lat80", "lat80"),
+            ("hoa60", "hoa60"),
+        ]
+        for (input, expected) in casesSpellOff {
+            XCTAssertEqual(simulateVNI(input, checkSpelling: 0), expected,
+                           "VNI (checkSpelling=0) '\(input)' should produce '\(expected)'")
+        }
+
+        // Spell check ON: lot60, lot70, lat80 also failed before fix
+        let casesSpellOn: [(String, String)] = [
+            ("lot60", "lot60"),
+            ("lot70", "lot70"),
+            ("lat80", "lat80"),
+            ("hoa60", "hoa60"),
+        ]
+        for (input, expected) in casesSpellOn {
+            XCTAssertEqual(simulateVNI(input, checkSpelling: 1), expected,
+                           "VNI (checkSpelling=1) '\(input)' should produce '\(expected)'")
+        }
+    }
+
+    func testVNI_RawKeyHistory_VietnameseStandardCasesAndFallbacks() {
+        func simulateVNI(_ seq: String, checkSpelling: Int) -> String {
+            engine.reset()
+            engine.vInputType = 1
+            engine.vCheckSpelling = checkSpelling
+            var screen = ""
+            for ch in seq {
+                let kc = VietnameseData.keyCode(for: ch) ?? 0
+                let r = engine.processKey(character: ch, keyCode: kc, isUppercase: ch.isUppercase)
+                if r.shouldConsume {
+                    if r.backspaceCount > 0 {
+                        screen.removeLast(min(r.backspaceCount, screen.count))
+                    }
+                    screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                } else {
+                    screen.append(ch)
+                }
+            }
+            return screen
+        }
+
+        // Standard Vietnamese words with VNI 6/7/8 + tone marks must remain intact
+        let validVietnamese: [(String, String)] = [
+            ("vie6t5", "việt"),
+            ("tie6ng1", "tiếng"),
+            ("ngu7o7i2", "người"),
+            ("tru7o7ng2", "trường"),
+            ("ho7n", "hơn"),
+            ("ta8ng", "tăng"),
+            ("qua6n1", "quấn"),
+            ("xua6n", "xuân"),
+            ("tua6n2", "tuần"),
+            ("thuo6c5", "thuộc"),
+            ("giu7a4", "giữa"),
+        ]
+        for checkSpelling in [0, 1] {
+            for (input, expected) in validVietnamese {
+                XCTAssertEqual(simulateVNI(input, checkSpelling: checkSpelling), expected,
+                               "VNI valid word (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+
+        // Invalid multi-vowel + '6' fallback must insert literal '6', never mapped 'a'/'e'/'o'
+        for checkSpelling in [0, 1] {
+            for (input, expected) in [
+                ("oa6", "oa6"),
+                ("oa60", "oa60"),
+                ("hoa6", "hoa6"),
+                ("oe6", "oe6"),
+                ("oe60", "oe60"),
+                ("ia6", "ia6"),
+                ("ao6", "ao6"),
+                ("eo6", "eo6"),
+            ] {
+                XCTAssertEqual(simulateVNI(input, checkSpelling: checkSpelling), expected,
+                               "VNI invalid-cluster fallback (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+
+        // Single-vowel + coda + 6/7/8 + trailing digit triggers literal guard without phantom letters
+        for checkSpelling in [0, 1] {
+            for (input, expected) in [
+                ("bat60", "bat60"),
+                ("bet60", "bet60"),
+                ("bot60", "bot60"),
+                ("but70", "but70"),
+                ("bot70", "bot70"),
+                ("bat80", "bat80"),
+            ] {
+                XCTAssertEqual(simulateVNI(input, checkSpelling: checkSpelling), expected,
+                               "VNI literal guard (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+
+        // Double-modifier undo (66/77/88) + trailing digit must preserve digits without extra vowel/w
+        for checkSpelling in [0, 1] {
+            for (input, expected) in [
+                ("ca660", "ca60"),
+                ("be660", "be60"),
+                ("co660", "co60"),
+                ("co770", "co70"),
+                ("cu770", "cu70"),
+                ("ca880", "ca80"),
+            ] {
+                XCTAssertEqual(simulateVNI(input, checkSpelling: checkSpelling), expected,
+                               "VNI double-modifier undo (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+
+        // Word-break restore on invalid VNI words (restoreIfWrongSpelling) must replay
+        // the physical digits 6/7/8 rather than synthetic Telex keys o/w.
+        for (input, expected) in [
+            ("lot6 ", "lot6 "),
+            ("lot7 ", "lot7 "),
+            ("lat8 ", "lat8 "),
+        ] {
+            engine.reset()
+            engine.vInputType = 1
+            engine.vCheckSpelling = 1
+            engine.vRestoreIfWrongSpelling = 1
+            var screen = ""
+            for ch in input {
+                let kc = ch == " " ? VietnameseData.KEY_SPACE : (VietnameseData.keyCode(for: ch) ?? 0)
+                let r = engine.processKey(character: ch, keyCode: kc, isUppercase: false)
+                if r.shouldConsume {
+                    if r.backspaceCount > 0 {
+                        screen.removeLast(min(r.backspaceCount, screen.count))
+                    }
+                    screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                } else {
+                    screen.append(ch)
+                }
+            }
+            XCTAssertEqual(screen, expected, "VNI word-break restore '\(input)'")
+        }
+    }
+
 }
 
 

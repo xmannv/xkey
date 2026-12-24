@@ -295,4 +295,43 @@ class VNEngineAdaptiveTests: XCTestCase {
             ("a", VietnameseData.KEY_A), ("s", VietnameseData.KEY_S), ("0", VietnameseData.KEY_0)
         ]), "a", "VNI '0' must strip a Telex-applied tone in adaptive")
     }
+
+    // MARK: - VNI raw keystroke history in Adaptive mode
+
+    func testAdaptive_VniRawKeyHistory_PreservesNumericModifiers() {
+        func simulateAdaptive(_ seq: String, checkSpelling: Int) -> String {
+            engine.reset()
+            engine.vAdaptiveEnabled = true
+            engine.vInputType = 0
+            engine.vCheckSpelling = checkSpelling
+            var screen = ""
+            for ch in seq {
+                let kc = VietnameseData.keyCode(for: ch) ?? 0
+                let r = engine.processKey(character: ch, keyCode: kc, isUppercase: ch.isUppercase)
+                if r.shouldConsume {
+                    if r.backspaceCount > 0 {
+                        screen.removeLast(min(r.backspaceCount, screen.count))
+                    }
+                    screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                } else {
+                    screen.append(ch)
+                }
+            }
+            return screen
+        }
+
+        for checkSpelling in [0, 1] {
+            for (input, expected) in [
+                ("lot60", "lot60"),
+                ("lot70", "lot70"),
+                ("lat80", "lat80"),
+                ("hoa60", "hoa60"),
+            ] {
+                XCTAssertEqual(simulateAdaptive(input, checkSpelling: checkSpelling), expected,
+                               "Adaptive (checkSpelling=\(checkSpelling)) '\(input)' should produce '\(expected)'")
+            }
+        }
+        XCTAssertEqual(simulateAdaptive("lot660", checkSpelling: 0), "lot60")
+        XCTAssertEqual(simulateAdaptive("lota660", checkSpelling: 0), "lota60")
+    }
 }
