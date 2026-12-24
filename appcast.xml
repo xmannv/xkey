@@ -6,45 +6,49 @@
     <description>XKey - Vietnamese Input Method for macOS</description>
     <language>vi</language>
     <item>
-      <title>Version 1.2.32 (Build 20261201)</title>
-      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.32-20261201</link>
-      <sparkle:version>20261201</sparkle:version>
-      <sparkle:shortVersionString>1.2.32</sparkle:shortVersionString>
+      <title>Version 1.2.33 (Build 20261225)</title>
+      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.33-20261225</link>
+      <sparkle:version>20261225</sparkle:version>
+      <sparkle:shortVersionString>1.2.33</sparkle:shortVersionString>
       <description><![CDATA[
         <p><h2>What's New</h2></p>
-<p>fix(telex): không phát lại phím đã bị undo khi guard khôi phục từ</p>
-<p>Gõ "wirreguard" (Telex) hiển thị "wirreguard" thay vì "wireguard".</p>
-<p>"rr" đã undo dấu hỏi nên màn hình chỉ còn một "r" ("ưir"), nhưng khi từ</p>
-<p>trở nên không thể là tiếng Việt, early literal guard (6e85962) khôi phục</p>
-<p>toàn bộ keystroke gốc, kể cả phím "r" đã bị undo huỷ.</p>
+<p>feat(translation): dịch bằng AI trên máy, kéo thả thứ tự nhà cung cấp</p>
+<p>Thêm 2 nhà cung cấp dịch, mặc định tắt:</p>
 <ul>
-<li>RawKeystroke.isEscaped: đánh dấu modifier bị undo huỷ (loại khỏi phép</li>
+<li>AI Agent CLI: chạy Claude Code hoặc Codex đã cài và đăng nhập trên máy.</li>
+<li>Local AI Model: gọi Ollama, LM Studio hoặc server tương thích OpenAI</li>
 </ul>
-<p>  so sánh bằng).</p>
+<p>  (mặc định http://localhost:11434/v1).</p>
+<p>Thứ tự thử nhà cung cấp theo đúng danh sách trong Thiết lập, đổi được</p>
+<p>bằng kéo thả hoặc nút lên/xuống. "Dịch thử" hiện tên nhà cung cấp đã</p>
+<p>trả kết quả.</p>
+<p>Bảo mật: văn bản cần dịch là dữ liệu không tin cậy nên agent chạy với</p>
+<p>mọi tool bị tắt. Claude Code vẫn tự đính kèm file khi gặp "@/đường/dẫn"</p>
+<p>và chạy lệnh khi văn bản bắt đầu bằng "/", nên AgentCLI.encode mã hóa</p>
+<p>"@" và bọc văn bản trong thẻ <text>. Văn bản đi qua stdin, không nằm</p>
+<p>trong tham số dòng lệnh.</p>
+<p>An toàn khi thay thế văn bản, vì AI có thể mất nhiều giây:</p>
 <ul>
-<li>TypingBuffer.markLastModifierEscaped(keyCode:): chỉ đánh dấu modifier</li>
+<li>Kiểm tra văn bản gốc còn nguyên chỗ trước khi thay; nếu không thì</li>
 </ul>
-<p>  còn nằm trên entry của nó, nên undo dd (đã gỡ modifier) không bị ảnh hưởng.</p>
+<p>  hiện popup thay vì ghi đè.</p>
 <ul>
-<li>VNEngine: nhánh vRestore đánh dấu phím bị huỷ trước insertKey;</li>
+<li>Bỏ qua phím tắt dịch khi đang có một lượt dịch chạy.</li>
 </ul>
-<p>  applyEarlyLiteralGuard bỏ qua các phím đã đánh dấu khi khôi phục.</p>
-<ul>
-<li>Khôi phục khi ngắt từ (restore-if-wrong-spelling) vẫn phát lại đủ phím</li>
-</ul>
-<p>  ("address" giữ nguyên).</p>
-<p>Thay đổi hành vi: từ tiếng Anh có "w" và phím dấu đôi giờ khớp với màn</p>
-<p>hình lúc gõ: "warrant" -> "warant", "warrior" -> "warior", "wassh" -> "wash".</p>
-<p>Gõ "rrr" để có "rr": "warrrant" -> "warrant".</p>
-<p>Test: testTelex<em>MarkUndoThenDeadFinal</em>KeepsEscapedText (Telex, Simple</p>
-<p>Telex 2; bật/tắt spell check). Full suite XKeyTests: 898 test, 881 pass,</p>
-<p>15 skip, 2 expected failure, 0 fail.</p>
-<p>Bump version lên 1.2.32 (20261201).</p>
-<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.32-20261201">Xem chi tiết trên GitHub</a></p>
+<p>Sửa lỗi: nhà cung cấp mới tự hiện là đang bật với người đã lưu cấu hình,</p>
+<p>do cấu hình mặc định được tạo trước khi nạp cấu hình đã lưu.</p>
+<p>Smart Switch: "Nhớ ngôn ngữ theo ứng dụng" giờ mặc định tắt, cả khi cài</p>
+<p>mới lẫn khi khôi phục mặc định. Người đã lưu thiết lập giữ nguyên giá trị</p>
+<p>của họ.</p>
+<p>Test: XKeyTests 919 test, 901 pass, 15 skip, 3 fail do không kết nối được</p>
+<p>server Tencent TranSmart. Chưa kiểm chứng với Codex và server</p>
+<p>Ollama/LM Studio thật.</p>
+<p>Bump version lên 1.2.33 (20261225).</p>
+<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.33-20261225">Xem chi tiết trên GitHub</a></p>
       ]]></description>
-      <pubDate>Tue, 01 Dec 2026 04:46:04 +0000</pubDate>
+      <pubDate>Thu, 24 Dec 2026 22:05:09 +0000</pubDate>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.32-20261201/XKey.dmg" sparkle:version="20261201" sparkle:shortVersionString="1.2.32" length="11570421" type="application/octet-stream" sparkle:edSignature="UpCkZIYVOumwsgi9bKTYxDbxscE014v8rgyCTw95N+TJMXf3xQn/OerpZJUpE+TWHSE3W8OImGiTO1yTt6XeBg==" />
+      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.33-20261225/XKey.dmg" sparkle:version="20261225" sparkle:shortVersionString="1.2.33" length="11750133" type="application/octet-stream" sparkle:edSignature="JXdxrqdIWie/YcqbQjbxeUFE9bJhtPJUg8OluDxcttiAF5wU1prlRwWcaWRPx9MoPBh+IZLWXJsznTZJRhtvAw==" />
     </item>
   </channel>
 </rss>
