@@ -119,7 +119,7 @@ struct Preferences: Codable {
     var yieldMacroToSystemReplacement: Bool = false  // Skip macros whose shortcut collides with macOS Text Replacements
     
     // Smart switch settings
-    var smartSwitchEnabled: Bool = true         // Remember language per app
+    var smartSwitchEnabled: Bool = false        // Remember language per app
 
     
     // Debug settings
@@ -178,6 +178,10 @@ struct Preferences: Codable {
     var translateToSourceShowPopup: Bool = true         // Show popup overlay (source direction, default on)
     var translateToSourceAutoHideSeconds: Int = 4      // Auto-hide seconds for source popup
     var translationResultAutoHideSeconds: Int = 4  // 0 = don't auto-hide, click outside to dismiss
+    var translationAgentCLI: String = "claude"    // AgentCLI raw value
+    var translationAgentModel: String = ""        // Empty = the CLI's own default
+    var translationLocalServerURL: String = ""    // OpenAI-compatible server. Empty = Ollama on this Mac
+    var translationLocalModel: String = ""        // Empty = first model the server lists
     
     /// Get source language as TranslationLanguage object
     var translationSourceLanguage: TranslationLanguage {

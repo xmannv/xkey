@@ -24,13 +24,16 @@ class TranslationService {
         let providerList: [TranslationProvider] = [
             GoogleTranslateProvider(),
             TencentTransmartProvider(),
-            VolcanoEngineProvider()
+            VolcanoEngineProvider(),
+            AgentCLITranslateProvider(),
+            LocalModelTranslateProvider()
         ]
         
-        // Setup default configs for each provider
+        // Setup default configs for each provider. Goes through `providerConfigs` so the saved
+        // configs load first: loading them later would drop the default of a newly added provider.
         for (index, provider) in providerList.enumerated() {
-            if self._providerConfigs[provider.id] == nil {
-                self._providerConfigs[provider.id] = TranslationProviderConfig(
+            if self.providerConfigs[provider.id] == nil {
+                self.providerConfigs[provider.id] = TranslationProviderConfig(
                     id: provider.id,
                     isEnabled: provider.isEnabled,
                     priority: index
@@ -67,7 +70,13 @@ class TranslationService {
     
     // MARK: - Initialization
     
-    private init() {
+    private let loadConfigData: () -> Data?
+    private let saveConfigData: (Data) -> Void
+    
+    init(loadConfigData: @escaping () -> Data? = { SharedSettings.shared.getTranslationProviderConfigs() },
+         saveConfigData: @escaping (Data) -> Void = { SharedSettings.shared.setTranslationProviderConfigs($0) }) {
+        self.loadConfigData = loadConfigData
+        self.saveConfigData = saveConfigData
         // Lazy initialization - providers will be created when first accessed
         // This saves ~20-30MB of memory until translation is actually needed
     }
@@ -115,6 +124,7 @@ class TranslationService {
     
     /// Enable/disable a provider
     func setProviderEnabled(_ providerId: String, enabled: Bool) {
+        _ = providers  // Registers the default configs
         if var config = providerConfigs[providerId] {
             config.isEnabled = enabled
             providerConfigs[providerId] = config
@@ -123,6 +133,15 @@ class TranslationService {
         }
         saveProviderConfigs()
         log("Provider \(providerId) enabled: \(enabled)")
+    }
+
+    /// Set the order providers are tried in
+    func setProviderOrder(_ providerIds: [String]) {
+        _ = providers  // Registers the default configs
+        for (priority, id) in providerIds.enumerated() {
+            providerConfigs[id]?.priority = priority
+        }
+        saveProviderConfigs()
     }
     
     // MARK: - Translation
@@ -203,6 +222,8 @@ class TranslationService {
     struct TextRetrievalResult {
         let text: String
         let source: TextSource
+        let element: AXUIElement?
+        let app = NSWorkspace.shared.frontmostApplication?.processIdentifier
         
         /// Whether to use select-all before paste when replacing
         var needsSelectAllForReplace: Bool {
@@ -222,7 +243,7 @@ class TranslationService {
         guard let axElement = AXHelper.getFocusedElement() else {
             log("Cannot get focused element, trying clipboard fallback")
             if let text = getTextViaClipboard() {
-                return TextRetrievalResult(text: text, source: .clipboard)
+                return TextRetrievalResult(text: text, source: .clipboard, element: nil)
             }
             return nil
         }
@@ -231,24 +252,40 @@ class TranslationService {
         if let selectedText = AXHelper.getString(axElement, attribute: kAXSelectedTextAttribute),
            !selectedText.isEmpty {
             log("Got selected text via AX: '\(selectedText.prefix(50))...'")
-            return TextRetrievalResult(text: selectedText, source: .selection)
+            return TextRetrievalResult(text: selectedText, source: .selection, element: axElement)
         }
         
         // If no selection via AX, try clipboard fallback (Cmd+C)
         log("No AX selection, trying clipboard fallback")
         if let text = getTextViaClipboard() {
-            return TextRetrievalResult(text: text, source: .clipboard)
+            return TextRetrievalResult(text: text, source: .clipboard, element: axElement)
         }
         
         // Last resort: get entire value (for text fields/areas)
         if let fullText = AXHelper.getString(axElement, attribute: kAXValueAttribute),
            !fullText.isEmpty {
             log("Got full text value: '\(fullText.prefix(50))...'")
-            return TextRetrievalResult(text: fullText, source: .fullValue)
+            return TextRetrievalResult(text: fullText, source: .fullValue, element: axElement)
         }
         
         log("No text found in focused element")
         return nil
+    }
+    
+    /// Whether the text is still where it was read from. A translation can take many seconds, and
+    /// replacing after the user moved on would overwrite something else.
+    func isStillInPlace(_ original: TextRetrievalResult) -> Bool {
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == original.app else { return false }
+        let element = AXHelper.getFocusedElement()
+        switch original.source {
+        case .selection:
+            return element.flatMap { AXHelper.getString($0, attribute: kAXSelectedTextAttribute) } == original.text
+        case .fullValue:
+            return element.flatMap { AXHelper.getString($0, attribute: kAXValueAttribute) } == original.text
+        case .clipboard:
+            // This app does not expose its selection, so only the focused element can be compared.
+            return element == original.element
+        }
     }
     
     /// Get text by simulating Cmd+C and reading clipboard
@@ -488,7 +525,7 @@ class TranslationService {
         guard !_configsLoaded else { return }
         _configsLoaded = true
         
-        if let data = SharedSettings.shared.getTranslationProviderConfigs(),
+        if let data = loadConfigData(),
            let configs = try? JSONDecoder().decode([TranslationProviderConfig].self, from: data) {
             _providerConfigs = Dictionary(uniqueKeysWithValues: configs.map { ($0.id, $0) })
             log("Loaded \(configs.count) provider configs")
@@ -498,7 +535,7 @@ class TranslationService {
     private func saveProviderConfigs() {
         let configs = Array(_providerConfigs.values)
         if let data = try? JSONEncoder().encode(configs) {
-            SharedSettings.shared.setTranslationProviderConfigs(data)
+            saveConfigData(data)
         }
     }
     

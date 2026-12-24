@@ -36,7 +36,7 @@ extension VNEngine {
         var addSpaceAfterMacro: Bool = false
         
         // Smart switch
-        var smartSwitchEnabled: Bool = true
+        var smartSwitchEnabled: Bool = false
     }
     
     /// Update engine settings

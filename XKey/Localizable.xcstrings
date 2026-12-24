@@ -9889,6 +9889,262 @@
           }
         }
       }
+    },
+    "Dịch bằng Claude Code hoặc Codex đã cài và đăng nhập trên máy này": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate with Claude Code or Codex installed and signed in on this Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "使用本机已安装并登录的 Claude Code 或 Codex 翻译"
+          }
+        }
+      }
+    },
+    "Dịch bằng model chạy trên máy qua Ollama, LM Studio hoặc server tương thích OpenAI": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Translate with a model running on this Mac via Ollama, LM Studio or an OpenAI-compatible server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通过 Ollama、LM Studio 或兼容 OpenAI 的服务器使用本机模型翻译"
+          }
+        }
+      }
+    },
+    "Không tìm thấy lệnh %@ trên máy này": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Command %@ was not found on this Mac"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "本机未找到命令 %@"
+          }
+        }
+      }
+    },
+    "%@ không phản hồi sau %lld giây": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ did not respond within %2$lld seconds"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ 在 %2$lld 秒内没有响应"
+          }
+        }
+      }
+    },
+    "Địa chỉ server AI không hợp lệ": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI server address is not valid"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务器地址无效"
+          }
+        }
+      }
+    },
+    "Server AI chưa có model nào": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The AI server has no models"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "AI 服务器上没有模型"
+          }
+        }
+      }
+    },
+    "Không kết nối được server AI: %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not connect to the AI server: %@"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "无法连接 AI 服务器：%@"
+          }
+        }
+      }
+    },
+    "Chuyển lên": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move up"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "上移"
+          }
+        }
+      }
+    },
+    "Chuyển xuống": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move down"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "下移"
+          }
+        }
+      }
+    },
+    "Agent:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agent:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "智能体："
+          }
+        }
+      }
+    },
+    "Model:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Model:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "模型："
+          }
+        }
+      }
+    },
+    "Địa chỉ server:": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server address:"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "服务器地址："
+          }
+        }
+      }
+    },
+    "Để trống = mặc định của agent": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blank = the agent's default"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空 = 智能体默认模型"
+          }
+        }
+      }
+    },
+    "Để trống = model đầu tiên trên server": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blank = first model on the server"
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "留空 = 服务器上的第一个模型"
+          }
+        }
+      }
+    },
+    "Văn bản được gửi tới hãng AI qua tài khoản đã đăng nhập trong agent. Mỗi lần dịch thường mất vài giây.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text is sent to the AI vendor through the account signed in to the agent. Each translation usually takes a few seconds."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "文本会通过智能体中已登录的账户发送给 AI 厂商。每次翻译通常需要几秒钟。"
+          }
+        }
+      }
+    },
+    "XKey thử lần lượt từ trên xuống, nhà cung cấp lỗi thì chuyển sang nhà cung cấp kế tiếp. Kéo thả để sắp xếp.": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XKey tries providers from top to bottom and moves on to the next one when a provider fails. Drag to reorder."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "XKey 从上到下依次尝试，提供商出错时会切换到下一个。拖动可调整顺序。"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

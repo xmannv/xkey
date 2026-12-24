@@ -134,7 +134,7 @@ class KeyboardEventHandler: EventTapManager.EventTapDelegate {
     }
     
     // Smart switch
-    @Published var smartSwitchEnabled: Bool = true {
+    @Published var smartSwitchEnabled: Bool = false {
         didSet { updateEngineSettings() }
     }
     

@@ -200,15 +200,40 @@ struct TranslationSection: View {
                     // Providers Management
                     SettingsGroup(title: "Nhà cung cấp dịch") {
                         VStack(alignment: .leading, spacing: 12) {
-                            ForEach(translationVM.providers, id: \.id) { provider in
-                                ProviderRow(
-                                    name: provider.name,
-                                    description: provider.description,
-                                    isEnabled: translationVM.isProviderEnabled(provider.id),
-                                    onToggle: { enabled in
-                                        translationVM.setProviderEnabled(provider.id, enabled: enabled)
-                                    }
-                                )
+                            Text("XKey thử lần lượt từ trên xuống, nhà cung cấp lỗi thì chuyển sang nhà cung cấp kế tiếp. Kéo thả để sắp xếp.")
+                                .font(.caption)
+                                .foregroundColor(.secondary)
+
+                            let providers = translationVM.providers
+                            List {
+                                ForEach(providers, id: \.id) { provider in
+                                    ProviderRow(
+                                        name: provider.name,
+                                        description: provider.description,
+                                        isEnabled: translationVM.isProviderEnabled(provider.id),
+                                        isFirst: provider.id == providers.first?.id,
+                                        isLast: provider.id == providers.last?.id,
+                                        onToggle: { enabled in
+                                            translationVM.setProviderEnabled(provider.id, enabled: enabled)
+                                        },
+                                        onMove: { offset in
+                                            translationVM.moveProvider(provider.id, by: offset)
+                                        }
+                                    )
+                                    .frame(height: ProviderRow.height)
+                                    .listRowInsets(EdgeInsets())
+                                    .listRowBackground(Color.clear)
+                                }
+                                .onMove { source, destination in
+                                    translationVM.moveProviders(from: source, to: destination)
+                                }
+                            }
+                            .listStyle(.plain)
+                            .hidingListBackground()
+                            .frame(height: CGFloat(providers.count) * ProviderRow.height + 8)
+
+                            ForEach(providers.filter { translationVM.isProviderEnabled($0.id) }, id: \.id) { provider in
+                                localAIOptions(for: provider)
                             }
                             
                             if translationVM.providers.isEmpty {
@@ -250,9 +275,12 @@ struct TranslationSection: View {
                             
                             if let result = translationVM.testResult {
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text("Kết quả:")
-                                        .font(.caption)
-                                        .foregroundColor(.secondary)
+                                    HStack(spacing: 4) {
+                                        Text("Kết quả:")
+                                        Text(verbatim: translationVM.testProviderName)
+                                    }
+                                    .font(.caption)
+                                    .foregroundColor(.secondary)
                                     
                                     Text(result)
                                         .padding(8)
@@ -295,6 +323,47 @@ struct TranslationSection: View {
                     viewModel.preferences.translationTargetLanguageCode = code.lowercased()
                 }
             )
+        }
+    }
+    
+    @ViewBuilder
+    private func localAIOptions(for provider: TranslationProvider) -> some View {
+        switch provider.id {
+        case AgentCLITranslateProvider.providerId:
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: provider.name).fontWeight(.medium)
+                Picker("Agent:", selection: $viewModel.preferences.translationAgentCLI) {
+                    ForEach(AgentCLI.allCases, id: \.rawValue) { cli in
+                        Text(verbatim: cli.displayName).tag(cli.rawValue)
+                    }
+                }
+                .frame(width: 280, alignment: .leading)
+                labeledField("Model:", text: $viewModel.preferences.translationAgentModel,
+                             prompt: Text("Để trống = mặc định của agent"))
+                Text("Văn bản được gửi tới hãng AI qua tài khoản đã đăng nhập trong agent. Mỗi lần dịch thường mất vài giây.")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+            .padding(.leading, 28)
+        case LocalModelTranslateProvider.providerId:
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: provider.name).fontWeight(.medium)
+                labeledField("Địa chỉ server:", text: $viewModel.preferences.translationLocalServerURL,
+                             prompt: Text(verbatim: LocalModelTranslateProvider.defaultServerURL))
+                labeledField("Model:", text: $viewModel.preferences.translationLocalModel,
+                             prompt: Text("Để trống = model đầu tiên trên server"))
+            }
+            .padding(.leading, 28)
+        default:
+            EmptyView()
+        }
+    }
+    
+    private func labeledField(_ label: LocalizedStringKey, text: Binding<String>, prompt: Text) -> some View {
+        HStack {
+            Text(label)
+            TextField(label, text: text, prompt: prompt)
+                .textFieldStyle(.roundedBorder)
         }
     }
 }
@@ -402,30 +471,58 @@ private struct TranslationDirectionOptions: View {
 // MARK: - Provider Row
 
 private struct ProviderRow: View {
+    /// Fixed, because a List inside the settings ScrollView needs its height up front
+    static let height: CGFloat = 52
+
     let name: String
     let description: String
     let isEnabled: Bool
+    let isFirst: Bool
+    let isLast: Bool
     let onToggle: (Bool) -> Void
-    
+    let onMove: (Int) -> Void
+
     var body: some View {
         HStack {
+            VStack(spacing: 4) {
+                Button { onMove(-1) } label: { Image(systemName: "chevron.up") }
+                    .disabled(isFirst)
+                    .accessibilityLabel(Text("Chuyển lên"))
+                Button { onMove(1) } label: { Image(systemName: "chevron.down") }
+                    .disabled(isLast)
+                    .accessibilityLabel(Text("Chuyển xuống"))
+            }
+            .buttonStyle(.borderless)
+
             VStack(alignment: .leading, spacing: 2) {
                 Text(name)
                     .fontWeight(.medium)
                 Text(description)
                     .font(.caption)
                     .foregroundColor(.secondary)
+                    .lineLimit(2)
             }
             
             Spacer()
             
-            Toggle("", isOn: Binding(
+            Toggle(name, isOn: Binding(
                 get: { isEnabled },
                 set: { onToggle($0) }
             ))
+            .labelsHidden()
             .toggleStyle(.switch)
         }
-        .padding(.vertical, 4)
+    }
+}
+
+private extension View {
+    @ViewBuilder
+    func hidingListBackground() -> some View {
+        if #available(macOS 13.0, *) {
+            scrollContentBackground(.hidden)
+        } else {
+            self
+        }
     }
 }
 
@@ -435,6 +532,7 @@ private struct ProviderRow: View {
 class TranslationSectionViewModel: ObservableObject {
     @Published var testText: String = ""
     @Published var testResult: String?
+    @Published var testProviderName: String = ""
     @Published var testError: String?
     @Published var isTranslating: Bool = false
     
@@ -457,6 +555,20 @@ class TranslationSectionViewModel: ObservableObject {
         TranslationService.shared.setProviderEnabled(id, enabled: enabled)
         objectWillChange.send()
     }
+
+    func moveProviders(from source: IndexSet, to destination: Int) {
+        var ids = providers.map { $0.id }
+        ids.move(fromOffsets: source, toOffset: destination)
+        TranslationService.shared.setProviderOrder(ids)
+        objectWillChange.send()
+    }
+
+    /// Move one place up (-1) or down (+1)
+    func moveProvider(_ id: String, by offset: Int) {
+        guard let index = providers.firstIndex(where: { $0.id == id }),
+              providers.indices.contains(index + offset) else { return }
+        moveProviders(from: [index], to: offset < 0 ? index - 1 : index + 2)
+    }
     
     func testTranslation(from sourceCode: String, to targetCode: String) {
         guard !testText.isEmpty else { return }
@@ -474,6 +586,7 @@ class TranslationSectionViewModel: ObservableObject {
                 )
                 await MainActor.run {
                     self.testResult = result.translatedText
+                    self.testProviderName = result.providerName
                     self.isTranslating = false
                 }
             } catch {

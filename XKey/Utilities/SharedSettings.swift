@@ -143,6 +143,12 @@ enum SharedSettingsKey: String {
     case translateToSourceAutoHideSeconds = "XKey.translateToSourceAutoHideSeconds"    // Auto-hide seconds for source popup
     case translationResultAutoHideSeconds = "XKey.translationResultAutoHideSeconds"
     
+    // Local AI translation providers
+    case translationAgentCLI = "XKey.translationAgentCLI"
+    case translationAgentModel = "XKey.translationAgentModel"
+    case translationLocalServerURL = "XKey.translationLocalServerURL"
+    case translationLocalModel = "XKey.translationLocalModel"
+
     // Translation provider configs
     case translationProviderConfigs = "XKey.translationProviderConfigs"  // JSON-encoded [TranslationProviderConfig]
 }
@@ -383,7 +389,7 @@ class SharedSettings {
         SharedSettingsKey.quickTelexEnabled.rawValue: false,
         SharedSettingsKey.restoreIfWrongSpelling.rawValue: true,
         SharedSettingsKey.capitalizeOnlyAfterSpace.rawValue: true,
-        SharedSettingsKey.smartSwitchEnabled.rawValue: true,
+        SharedSettingsKey.smartSwitchEnabled.rawValue: false,
         SharedSettingsKey.imkitUseMarkedText.rawValue: true,
         SharedSettingsKey.translationCopyToClipboard.rawValue: true,
         SharedSettingsKey.translateToSourceShowPopup.rawValue: true,
@@ -1097,6 +1103,26 @@ class SharedSettings {
     var translateToSourceAutoHideSeconds: Int {
         get { readInt(forKey: SharedSettingsKey.translateToSourceAutoHideSeconds.rawValue) }
         set { writeInt(newValue, forKey: SharedSettingsKey.translateToSourceAutoHideSeconds.rawValue) }
+    }
+
+    var translationAgentCLI: String {
+        get { readString(forKey: SharedSettingsKey.translationAgentCLI.rawValue) ?? "claude" }
+        set { writeString(newValue, forKey: SharedSettingsKey.translationAgentCLI.rawValue) }
+    }
+
+    var translationAgentModel: String {
+        get { readString(forKey: SharedSettingsKey.translationAgentModel.rawValue) ?? "" }
+        set { writeString(newValue, forKey: SharedSettingsKey.translationAgentModel.rawValue) }
+    }
+
+    var translationLocalServerURL: String {
+        get { readString(forKey: SharedSettingsKey.translationLocalServerURL.rawValue) ?? "" }
+        set { writeString(newValue, forKey: SharedSettingsKey.translationLocalServerURL.rawValue) }
+    }
+
+    var translationLocalModel: String {
+        get { readString(forKey: SharedSettingsKey.translationLocalModel.rawValue) ?? "" }
+        set { writeString(newValue, forKey: SharedSettingsKey.translationLocalModel.rawValue) }
     }
 
     var translationToolbarEnabled: Bool {
@@ -2181,6 +2207,10 @@ class SharedSettings {
         prefs.translateToSourceShowPopup = translateToSourceShowPopup
         prefs.translateToSourceAutoHideSeconds = translateToSourceAutoHideSeconds
         prefs.translationResultAutoHideSeconds = translationResultAutoHideSeconds
+        prefs.translationAgentCLI = translationAgentCLI
+        prefs.translationAgentModel = translationAgentModel
+        prefs.translationLocalServerURL = translationLocalServerURL
+        prefs.translationLocalModel = translationLocalModel
 
         // Debug settings
         prefs.debugModeEnabled = debugModeEnabled
@@ -2320,6 +2350,10 @@ class SharedSettings {
         translateToSourceShowPopup = prefs.translateToSourceShowPopup
         translateToSourceAutoHideSeconds = prefs.translateToSourceAutoHideSeconds
         translationResultAutoHideSeconds = prefs.translationResultAutoHideSeconds
+        translationAgentCLI = prefs.translationAgentCLI
+        translationAgentModel = prefs.translationAgentModel
+        translationLocalServerURL = prefs.translationLocalServerURL
+        translationLocalModel = prefs.translationLocalModel
 
         // Debug settings — written BEFORE the notifications below so observers
         // (XKeyIM) never re-read the plist while these are still unwritten

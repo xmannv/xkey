@@ -222,8 +222,108 @@ final class TranslationProviderTests: XCTestCase {
         XCTAssertTrue(providerNames.contains("Google Translate"), "Should include Google Translate")
         XCTAssertTrue(providerNames.contains("Tencent TranSmart"), "Should include Tencent TranSmart")
         XCTAssertTrue(providerNames.contains("Volcano Engine"), "Should include Volcano Engine")
+        XCTAssertTrue(providerNames.contains("AI Agent CLI"), "Should include AI Agent CLI")
+        XCTAssertTrue(providerNames.contains("Local AI Model"), "Should include Local AI Model")
 
-        print("✅ All 3 providers registered: \(providerNames.joined(separator: ", "))")
+        print("✅ All providers registered: \(providerNames.joined(separator: ", "))")
+    }
+
+    // MARK: - Local AI
+
+    func testLocalAIProvidersAreOffByDefault() {
+        XCTAssertFalse(AgentCLITranslateProvider().isEnabled)
+        XCTAssertFalse(LocalModelTranslateProvider().isEnabled)
+    }
+
+    func testAgentCLIRunsWithoutTools() {
+        let claude = AgentCLI.claude.arguments(system: "SYS", model: "haiku")
+        XCTAssertEqual(claude.firstIndex(of: "--tools").map { claude[$0 + 1] }, "")
+        XCTAssertEqual(claude.suffix(2), ["--model", "haiku"])
+        XCTAssertTrue(claude.contains("--restricted"))
+
+        let codex = AgentCLI.codex.arguments(system: "SYS", model: "")
+        XCTAssertTrue(codex.contains("read-only"))
+        XCTAssertTrue(codex.contains("shell_tool"))
+        XCTAssertTrue(codex.contains("developer_instructions=SYS"))
+        XCTAssertFalse(codex.contains("--model"))
+        XCTAssertEqual(codex.last, "-")
+    }
+
+    /// Claude Code attaches the file named by `@/path` and runs a leading `/command` by itself.
+    func testAgentInputCannotTriggerFileOrCommandExpansion() {
+        let text = "/cost @/etc/hosts a@b.vn"
+        let encoded = AgentCLI.encode(text)
+        XCTAssertFalse(encoded.contains("@"))
+        XCTAssertFalse(encoded.hasPrefix("/"))
+        XCTAssertTrue(AgentCLI.decode(encoded).contains(text))
+    }
+
+    func testCleanRemovesOnlyLeadingThoughts() {
+        XCTAssertEqual(LocalAIPrompt.clean("<think>a\nb</think>\n\nXin chào\n", original: "Hello"), "Xin chào")
+        XCTAssertEqual(LocalAIPrompt.clean("Thẻ <think>x</think>", original: "x"), "Thẻ <think>x</think>")
+    }
+
+    func testCleanKeepsWhitespaceAroundOriginal() {
+        XCTAssertEqual(LocalAIPrompt.clean("Xin chào", original: "  Hello\r\n\n"), "  Xin chào\r\n\n")
+    }
+
+    func testProvidersAddedByAnUpdateGoLastAndOffForSavedConfigs() throws {
+        let saved = try JSONEncoder().encode([
+            TranslationProviderConfig(id: "volcano_engine", priority: 0),
+            TranslationProviderConfig(id: "google_translate", priority: 1),
+            TranslationProviderConfig(id: "tencent_transmart", isEnabled: false, priority: 2)
+        ])
+        let service = TranslationService(loadConfigData: { saved }, saveConfigData: { _ in })
+
+        XCTAssertEqual(service.sortedProviders.map(\.id),
+                       ["volcano_engine", "google_translate", "tencent_transmart", "agent_cli", "local_model"])
+        XCTAssertEqual(service.enabledProviders.map(\.id), ["volcano_engine", "google_translate"])
+        XCTAssertFalse(service.isProviderEnabled("agent_cli"))
+    }
+
+    func testMovedProviderIsTriedInItsNewPlaceAfterRelaunch() {
+        var stored: Data?
+        let makeService = { TranslationService(loadConfigData: { stored }, saveConfigData: { stored = $0 }) }
+        let service = makeService()
+        service.setProviderEnabled("agent_cli", enabled: true)
+        service.setProviderOrder(["agent_cli", "google_translate", "tencent_transmart", "volcano_engine", "local_model"])
+
+        XCTAssertEqual(makeService().enabledProviders.map(\.id),
+                       ["agent_cli", "google_translate", "tencent_transmart", "volcano_engine"])
+    }
+
+    func testSmartSwitchIsOffByDefault() {
+        XCTAssertFalse(Preferences().smartSwitchEnabled)
+    }
+
+    func testLocalServerAddress() {
+        let address = { LocalModelTranslateProvider.baseURL(from: $0)?.absoluteString }
+        XCTAssertEqual(address("http://localhost:11434"), "http://localhost:11434/v1")
+        XCTAssertEqual(address(" http://localhost:1234/v1 "), "http://localhost:1234/v1")
+        XCTAssertNil(address("localhost:11434"))
+        XCTAssertEqual(address(""), LocalModelTranslateProvider.defaultServerURL)
+    }
+
+    func testCommandRunnerPassesInputAndSurvivesLargeOutput() throws {
+        let text = String(repeating: "Xin chào\n", count: 50_000)
+        let output = try CommandRunner.run(URL(fileURLWithPath: "/bin/cat"), arguments: [], input: text,
+                                           path: "/usr/bin:/bin", timeout: 10)
+        XCTAssertEqual(output.status, 0)
+        XCTAssertEqual(output.stdout, text)
+    }
+
+    func testCommandRunnerSurvivesToolThatIgnoresInput() throws {
+        let text = String(repeating: "x", count: 1_000_000)
+        let output = try CommandRunner.run(URL(fileURLWithPath: "/usr/bin/false"), arguments: [], input: text,
+                                           path: "/usr/bin:/bin", timeout: 10)
+        XCTAssertEqual(output.status, 1)
+    }
+
+    func testCommandRunnerStopsAtTimeout() {
+        let start = Date()
+        XCTAssertThrowsError(try CommandRunner.run(URL(fileURLWithPath: "/bin/sleep"), arguments: ["30"], input: "",
+                                                   path: "/usr/bin:/bin", timeout: 0.5))
+        XCTAssertLessThan(Date().timeIntervalSince(start), 5)
     }
 }
 

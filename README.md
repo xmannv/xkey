@@ -182,6 +182,8 @@ Mỗi tùy chọn hoạt động hoàn toàn độc lập — có thể bật đ
 | **Google Translate** | Miễn phí, đa ngôn ngữ, chất lượng tốt |
 | **Tencent Transmart** | Miễn phí, tối ưu cho các ngôn ngữ châu Á |
 | **Volcano Engine** | Miễn phí, chất lượng cao cho Trung ↔ Việt |
+| **AI Agent CLI** | Dùng Claude Code hoặc Codex đã cài và đăng nhập trên máy (mặc định tắt) |
+| **Local AI Model** | Dùng model chạy trên máy qua Ollama, LM Studio hoặc server tương thích OpenAI (mặc định tắt) |
 
 Bạn có thể bật/tắt từng nhà cung cấp và thay đổi thứ tự ưu tiên trong **Thiết lập → Dịch thuật**.
 

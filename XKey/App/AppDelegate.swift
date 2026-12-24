@@ -2300,8 +2300,12 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         debugWindowController?.logEvent("Translation hotkey set: \(hotkey.displayString)")
     }
 
+    /// A second hotkey press while waiting would translate, and paste, twice
+    private var isTranslating = false
+    
     /// Perform translation on selected text or full input value
     private func performTranslation() {
+        guard !isTranslating else { return }
         let preferences = SharedSettings.shared.loadPreferences()
         let service = TranslationService.shared
         
@@ -2319,6 +2323,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         debugWindowController?.logEvent("   Text: \"\(textToTranslate.prefix(50))...\" (source: \(textResult.source), needsSelectAll: \(needsSelectAll))")
         
+        isTranslating = true
+        
         // Show loading overlay near cursor
         TranslationLoadingOverlay.shared.show()
         
@@ -2332,6 +2338,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 
                 await MainActor.run {
+                    self.isTranslating = false
                     TranslationLoadingOverlay.shared.hide()
                     
                     // Preserve case pattern from original text
@@ -2342,7 +2349,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     // Use shared handler with per-direction settings
                     handleTranslationResult(
                         translatedText: finalText,
-                        needsSelectAll: needsSelectAll,
+                        original: textResult,
                         shouldReplace: preferences.translationReplaceOriginal,
                         shouldCopy: preferences.translationCopyToClipboard,
                         shouldShowPopup: preferences.translationShowPopup,
@@ -2352,6 +2359,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             } catch {
                 await MainActor.run {
+                    self.isTranslating = false
                     TranslationLoadingOverlay.shared.hide()
                     let message = self.translationErrorMessage(for: error)
                     self.debugWindowController?.logEvent("   Translation failed: \(error.localizedDescription)")
@@ -2364,7 +2372,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Shared handler for translation results — used by both target and source direction
     private func handleTranslationResult(
         translatedText: String,
-        needsSelectAll: Bool,
+        original: TranslationService.TextRetrievalResult,
         shouldReplace: Bool,
         shouldCopy: Bool,
         shouldShowPopup: Bool,
@@ -2373,9 +2381,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     ) {
         let service = TranslationService.shared
         
+        let needsSelectAll = original.needsSelectAllForReplace
+        // Show the result instead of replacing text the user has moved away from.
+        let movedAway = shouldReplace && !service.isStillInPlace(original)
+
         // 1. Replace original text if enabled
         var replaceSucceeded = false
-        if shouldReplace {
+        if shouldReplace && !movedAway {
             if service.replaceSelectedText(with: translatedText, selectAllBeforePaste: needsSelectAll) {
                 debugWindowController?.logEvent("   [\(logPrefix)] Replaced original text (selectAll: \(needsSelectAll))")
                 replaceSucceeded = true
@@ -2406,7 +2418,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         }
         
         // 3. Show popup overlay if enabled
-        if shouldShowPopup {
+        if shouldShowPopup || movedAway {
             TranslationResultOverlay.shared.show(text: translatedText, autoHideSeconds: autoHideSeconds)
             debugWindowController?.logEvent("   [\(logPrefix)] Showing popup (autoHide: \(autoHideSeconds)s)")
         }
@@ -2475,6 +2487,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     /// Perform translation of selected text back to source language
     /// Uses per-direction settings for replace, copy, and popup behavior
     private func performTranslateToSource() {
+        guard !isTranslating else { return }
         let preferences = SharedSettings.shared.loadPreferences()
         let service = TranslationService.shared
         
@@ -2504,6 +2517,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         
         debugWindowController?.logEvent("   Reverse translation: \(fromLang.code) → \(toLang.code)")
         
+        isTranslating = true
+        
         // Show loading overlay near cursor
         TranslationLoadingOverlay.shared.show()
         
@@ -2517,6 +2532,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 )
                 
                 await MainActor.run {
+                    self.isTranslating = false
                     TranslationLoadingOverlay.shared.hide()
                     
                     let finalText = result.translatedText
@@ -2525,7 +2541,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                     // Use shared handler with per-direction settings
                     handleTranslationResult(
                         translatedText: finalText,
-                        needsSelectAll: needsSelectAll,
+                        original: textResult,
                         shouldReplace: preferences.translateToSourceReplaceOriginal,
                         shouldCopy: preferences.translateToSourceCopyToClipboard,
                         shouldShowPopup: preferences.translateToSourceShowPopup,
@@ -2535,6 +2551,7 @@ class AppDelegate: NSObject, NSApplicationDelegate {
                 }
             } catch {
                 await MainActor.run {
+                    self.isTranslating = false
                     TranslationLoadingOverlay.shared.hide()
                     let message = self.translationErrorMessage(for: error)
                     self.debugWindowController?.logEvent("   Reverse translation failed: \(error.localizedDescription)")

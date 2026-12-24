@@ -182,6 +182,8 @@ Each option is fully independent — you may enable replacing text, copying to c
 | **Google Translate** | Free, multilingual, good quality |
 | **Tencent Transmart** | Free, optimized for Asian languages |
 | **Volcano Engine** | Free, high quality for Chinese ↔ Vietnamese |
+| **AI Agent CLI** | Uses Claude Code or Codex installed and signed in on this Mac (off by default) |
+| **Local AI Model** | Uses a model running on this Mac via Ollama, LM Studio or an OpenAI-compatible server (off by default) |
 
 You can enable/disable each provider and change their priority under **Settings → Translation**.
 
