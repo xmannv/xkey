@@ -3371,6 +3371,74 @@ class VNEngineTests: XCTestCase {
                        "-p must behave like -t for invalid tones")
     }
 
+    // MARK: - qu + remove-mark key must not trap on empty vowel range
+
+    func testTelex_QuRemoveMark_DoesNotTrap() {
+        let cases: [(String, String)] = [
+            ("quz", "quz"),
+            ("qusz", "qusz"),
+            ("quaw", "quă"),
+            ("quawn", "quăn"),
+            ("quow", "quơ"),
+            ("gif", "gì"),
+            ("gifz", "gi"),
+            ("ginf", "gìn"),
+            ("ginfz", "gin"),
+        ]
+        for checkSpelling in [0, 1] {
+            for (seq, expected) in cases {
+                engine.reset()
+                engine.vInputType = 0
+                engine.vCheckSpelling = checkSpelling
+                var screen = ""
+                for ch in seq {
+                    let kc = VietnameseData.keyCode(for: ch) ?? 0
+                    let r = engine.processKey(character: ch, keyCode: kc, isUppercase: false)
+                    if r.shouldConsume {
+                        if r.backspaceCount > 0 { screen.removeLast(min(r.backspaceCount, screen.count)) }
+                        screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                    } else {
+                        screen.append(ch)
+                    }
+                }
+                XCTAssertEqual(screen, expected, "Telex '\(seq)' (checkSpelling=\(checkSpelling))")
+                XCTAssertEqual(engine.getCurrentWord(), expected, "Telex buffer sync '\(seq)' (checkSpelling=\(checkSpelling))")
+            }
+        }
+    }
+
+    func testVNI_QuRemoveMark_DoesNotTrap() {
+        let cases: [(String, String)] = [
+            ("qu0", "qu0"),
+            ("qu10", "qu10"),
+            ("qun7", "qun7"),
+            ("qun8", "qun8"),
+            ("qua8", "quă"),
+            ("quo7", "quơ"),
+            ("gi20", "gi"),
+        ]
+        for checkSpelling in [0, 1] {
+            for (seq, expected) in cases {
+                engine.reset()
+                engine.vInputType = 1
+                engine.vCheckSpelling = checkSpelling
+                var screen = ""
+                for ch in seq {
+                    let kc = VietnameseData.keyCode(for: ch) ?? 0
+                    let r = engine.processKey(character: ch, keyCode: kc, isUppercase: false)
+                    if r.shouldConsume {
+                        if r.backspaceCount > 0 { screen.removeLast(min(r.backspaceCount, screen.count)) }
+                        screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                    } else {
+                        screen.append(ch)
+                    }
+                }
+                XCTAssertEqual(screen, expected, "VNI '\(seq)' (checkSpelling=\(checkSpelling))")
+                XCTAssertEqual(engine.getCurrentWord(), expected, "VNI buffer sync '\(seq)' (checkSpelling=\(checkSpelling))")
+            }
+        }
+    }
+
     // MARK: - Issue #339: circumflex undo must keep the word literal
 
     /// "queue" + "e" undoes the free-mark ê ("quêu" → "queue"). The next tone key

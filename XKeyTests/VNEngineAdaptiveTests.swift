@@ -278,6 +278,36 @@ class VNEngineAdaptiveTests: XCTestCase {
         ]), "street", "impossible-under-both token must remain literal")
     }
 
+    func testAdaptive_QuRemoveMark_DoesNotTrap() {
+        let cases: [(String, String)] = [
+            ("quz", "quz"),
+            ("qusz", "qusz"),
+            ("qu0", "qu0"),
+            ("qu10", "qu10"),
+        ]
+        for checkSpelling in [0, 1] {
+            for (seq, expected) in cases {
+                engine.reset()
+                engine.vAdaptiveEnabled = true
+                engine.vInputType = 0
+                engine.vCheckSpelling = checkSpelling
+                var screen = ""
+                for ch in seq {
+                    let kc = VietnameseData.keyCode(for: ch) ?? 0
+                    let r = engine.processKey(character: ch, keyCode: kc, isUppercase: false)
+                    if r.shouldConsume {
+                        if r.backspaceCount > 0 { screen.removeLast(min(r.backspaceCount, screen.count)) }
+                        screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                    } else {
+                        screen.append(ch)
+                    }
+                }
+                XCTAssertEqual(screen, expected, "Adaptive '\(seq)' (checkSpelling=\(checkSpelling))")
+                XCTAssertEqual(engine.getCurrentWord(), expected, "Adaptive buffer sync '\(seq)' (checkSpelling=\(checkSpelling))")
+            }
+        }
+    }
+
     // MARK: - VNI remove-tone key (0) in adaptive
 
     func testAdaptive_VniRemoveTone_0() {

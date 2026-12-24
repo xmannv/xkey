@@ -1821,7 +1821,7 @@ class VNEngine {
         findAndCalculateVowel(forGrammar: true)
         isChanged = false
         
-        if index > 0 {
+        if index > 0 && hasValidVowelRange() {
             for i in vowelStartIndex...vowelEndIndex {
                 if typingWord[i] & VNEngine.MARK_MASK != 0 {
                     typingWord[i] &= ~VNEngine.MARK_MASK
@@ -1850,6 +1850,11 @@ class VNEngine {
     private var vowelStartIndex = 0
     private var vowelEndIndex = 0
     private var vowelWillSetMark = 0
+
+    /// Returns true when the detected vowel indices form a non-empty valid closed range
+    private func hasValidVowelRange() -> Bool {
+        return vowelCount > 0 && vowelStartIndex <= vowelEndIndex
+    }
     
     private func findAndCalculateVowel(forGrammar: Bool = false) {
         vowelCount = 0
