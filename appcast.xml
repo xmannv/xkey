@@ -6,49 +6,43 @@
     <description>XKey - Vietnamese Input Method for macOS</description>
     <language>vi</language>
     <item>
-      <title>Version 1.2.33 (Build 20261225)</title>
-      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.33-20261225</link>
-      <sparkle:version>20261225</sparkle:version>
-      <sparkle:shortVersionString>1.2.33</sparkle:shortVersionString>
+      <title>Version 1.2.34 (Build 20261226)</title>
+      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.34-20261226</link>
+      <sparkle:version>20261226</sparkle:version>
+      <sparkle:shortVersionString>1.2.34</sparkle:shortVersionString>
       <description><![CDATA[
         <p><h2>What's New</h2></p>
-<p>feat(translation): dịch bằng AI trên máy, kéo thả thứ tự nhà cung cấp</p>
-<p>Thêm 2 nhà cung cấp dịch, mặc định tắt:</p>
+<p>fix(secure-input): không gõ hỏng chữ khi Secure Input bật giữa chừng</p>
+<p>Khi Secure Input bật, macOS không gửi phím cho XKey nhưng chữ vẫn hiện</p>
+<p>trên màn hình. Buffer của engine vì vậy lệch với văn bản thật, và phím</p>
+<p>dấu gõ sau đó xóa nhầm chữ: "toan", " secret " (Secure Input bật), "s"</p>
+<p>ra "toan secroán" thay vì "toan secret s".</p>
 <ul>
-<li>AI Agent CLI: chạy Claude Code hoặc Codex đã cài và đăng nhập trên máy.</li>
-<li>Local AI Model: gọi Ollama, LM Studio hoặc server tương thích OpenAI</li>
+<li>Xóa buffer khi Secure Input bật hoặc đổi app giữ, ở cả XKey và XKeyIM.</li>
 </ul>
-<p>  (mặc định http://localhost:11434/v1).</p>
-<p>Thứ tự thử nhà cung cấp theo đúng danh sách trong Thiết lập, đổi được</p>
-<p>bằng kéo thả hoặc nút lên/xuống. "Dịch thử" hiện tên nhà cung cấp đã</p>
-<p>trả kết quả.</p>
-<p>Bảo mật: văn bản cần dịch là dữ liệu không tin cậy nên agent chạy với</p>
-<p>mọi tool bị tắt. Claude Code vẫn tự đính kèm file khi gặp "@/đường/dẫn"</p>
-<p>và chạy lệnh khi văn bản bắt đầu bằng "/", nên AgentCLI.encode mã hóa</p>
-<p>"@" và bọc văn bản trong thẻ <text>. Văn bản đi qua stdin, không nằm</p>
-<p>trong tham số dòng lệnh.</p>
-<p>An toàn khi thay thế văn bản, vì AI có thể mất nhiều giây:</p>
+<p>  Không xóa khi tắt, vì lúc đó được phát hiện trễ và sẽ cắt từ đang gõ.</p>
 <ul>
-<li>Kiểm tra văn bản gốc còn nguyên chỗ trước khi thay; nếu không thì</li>
+<li>SecureInputMonitor.noteKeystroke(): kiểm tra mỗi 100ms trong lúc gõ,</li>
 </ul>
-<p>  hiện popup thay vì ghi đè.</p>
-<ul>
-<li>Bỏ qua phím tắt dịch khi đang có một lượt dịch chạy.</li>
-</ul>
-<p>Sửa lỗi: nhà cung cấp mới tự hiện là đang bật với người đã lưu cấu hình,</p>
-<p>do cấu hình mặc định được tạo trước khi nạp cấu hình đã lưu.</p>
-<p>Smart Switch: "Nhớ ngôn ngữ theo ứng dụng" giờ mặc định tắt, cả khi cài</p>
-<p>mới lẫn khi khôi phục mặc định. Người đã lưu thiết lập giữ nguyên giá trị</p>
-<p>của họ.</p>
-<p>Test: XKeyTests 919 test, 901 pass, 15 skip, 3 fail do không kết nối được</p>
-<p>server Tencent TranSmart. Chưa kiểm chứng với Codex và server</p>
-<p>Ollama/LM Studio thật.</p>
-<p>Bump version lên 1.2.33 (20261225).</p>
-<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.33-20261225">Xem chi tiết trên GitHub</a></p>
+<p>  ngừng sau 10 giây không gõ, để bắt được những lần bật ngắn mà chu kỳ</p>
+<p>  2 giây bỏ sót.</p>
+<p>Tên app trên cảnh báo: macOS báo app đang ở trước, kể cả khi tiến trình</p>
+<p>chạy ngầm mới là bên bật Secure Input (ví dụ Playwright headless chạy</p>
+<p>trong terminal). Nếu có chrome-headless-shell đang chạy, cảnh báo nêu tên</p>
+<p>nó như một khả năng, kèm tên app macOS báo.</p>
+<p>Vị trí cảnh báo: thêm lựa chọn trong Giao diện > Cảnh báo Secure Input,</p>
+<p>gồm 7 vị trí, có hiện mẫu khi chọn. Mặc định vẫn là dưới chính giữa.</p>
+<p>Hạn chế: từ đang gõ dở lúc Secure Input bật không được ghép tiếp, phần</p>
+<p>gõ sau tính là từ mới. Lần bật dưới 100ms có thể vẫn bị bỏ sót.</p>
+<p>Test: XKeyTests 900 pass, 15 skip, 0 fail (không chạy nhóm test dịch cần</p>
+<p>mạng). Đã gõ thử trên TextEdit với bản Release: bản cũ ra "toan secroán",</p>
+<p>bản mới ra "toan secret s". Chưa gõ thử qua XKeyIM.</p>
+<p>Bump version lên 1.2.34 (20261226).</p>
+<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.34-20261226">Xem chi tiết trên GitHub</a></p>
       ]]></description>
-      <pubDate>Thu, 24 Dec 2026 22:05:09 +0000</pubDate>
+      <pubDate>Sat, 26 Dec 2026 08:19:02 +0000</pubDate>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.33-20261225/XKey.dmg" sparkle:version="20261225" sparkle:shortVersionString="1.2.33" length="11750133" type="application/octet-stream" sparkle:edSignature="JXdxrqdIWie/YcqbQjbxeUFE9bJhtPJUg8OluDxcttiAF5wU1prlRwWcaWRPx9MoPBh+IZLWXJsznTZJRhtvAw==" />
+      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.34-20261226/XKey.dmg" sparkle:version="20261226" sparkle:shortVersionString="1.2.34" length="11803894" type="application/octet-stream" sparkle:edSignature="lnRV/prBHQNAVbctUT7aVzQzrozx0AwmZweR0uVfegnMfRV1fF+vMQI54SDdN5iYA5mhOaVZDCP1G/HlLKPeDQ==" />
     </item>
   </channel>
 </rss>
