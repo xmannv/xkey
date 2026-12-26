@@ -171,6 +171,8 @@
 		ICLOUDSYNCTEST001 /* iCloudSyncManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = ICLOUDSYNCTEST002 /* iCloudSyncManagerTests.swift */; };
 		ICLOUDTYPES001 /* iCloudSyncTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = ICLOUDTYPES002 /* iCloudSyncTypes.swift */; };
 		ICLOUDTYPES003 /* iCloudSyncTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = ICLOUDTYPES002 /* iCloudSyncTypes.swift */; };
+		LICENSE001 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = LICENSE002 /* LICENSE */; };
+		LICENSE003 /* NOTICE.md in Resources */ = {isa = PBXBuildFile; fileRef = LICENSE004 /* NOTICE.md */; };
 		L10N00001 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = L10N00002 /* Localizable.xcstrings */; };
 		LANG0001 /* AppLanguageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = LANG0002 /* AppLanguageTests.swift */; };
 		LAUNCHATLOGIN001 /* LaunchAtLogin.swift in Sources */ = {isa = PBXBuildFile; fileRef = LAUNCHATLOGIN002 /* LaunchAtLogin.swift */; };
@@ -357,6 +359,8 @@
 		ICLOUDSYNC002 /* iCloudSyncManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iCloudSyncManager.swift; sourceTree = "<group>"; };
 		ICLOUDSYNCTEST002 /* iCloudSyncManagerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iCloudSyncManagerTests.swift; sourceTree = "<group>"; };
 		ICLOUDTYPES002 /* iCloudSyncTypes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iCloudSyncTypes.swift; sourceTree = "<group>"; };
+		LICENSE002 /* LICENSE */ = {isa = PBXFileReference; lastKnownFileType = text; path = LICENSE; sourceTree = "<group>"; };
+		LICENSE004 /* NOTICE.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = NOTICE.md; sourceTree = "<group>"; };
 		L10N00002 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		LANG0002 /* AppLanguageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppLanguageTests.swift; sourceTree = "<group>"; };
 		LAUNCHATLOGIN002 /* LaunchAtLogin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LaunchAtLogin.swift; sourceTree = "<group>"; };
@@ -556,6 +560,8 @@
 			isa = PBXGroup;
 			children = (
 				VERSION0001 /* Version.xcconfig */,
+				LICENSE002 /* LICENSE */,
+				LICENSE004 /* NOTICE.md */,
 				10FDCC182EF5885200B2D9AC /* Shared */,
 				A5000002 /* XKey */,
 				100D2BAE2EF2B89600C26B87 /* XKeyIM */,
@@ -877,6 +883,8 @@
 			files = (
 				10133E5C2EF04B0C00BBE6AE /* Assets.xcassets in Resources */,
 				L10N00001 /* Localizable.xcstrings in Resources */,
+				LICENSE001 /* LICENSE in Resources */,
+				LICENSE003 /* NOTICE.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -3,6 +3,12 @@
 //  XKey
 //
 //  Validates Vietnamese vowel sequences based on phonetic rules
+//  Based on UniKey ukengine (LGPL-2.0-or-later), with some rules from OpenKey (GPL-3.0)
+//
+//  Copyright (C) 2000-2005 Pham Kim Long (UniKey)
+//  Copyright (C) 2019 Tuyen Mai (OpenKey)
+//  Copyright (C) 2025-2026 XKey Contributors
+//  Modified since 2025. Licensed under GPL-3.0, see LICENSE and NOTICE.md.
 //
 
 import Foundation

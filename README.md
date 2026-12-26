@@ -8,7 +8,7 @@
   [![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fxmannv%2Fxkey%2Frefs%2Fheads%2Fmain%2FVersion.xcconfig&search=MARKETING_VERSION%5Cs%2A%3D%5Cs%2A%28%5B0-9.%5D%2B%29&replace=%241&label=version)](https://github.com/xmannv/xkey/releases)
   [![Homebrew Cask](https://img.shields.io/homebrew/cask/v/xkey?label=homebrew%20cask)](https://formulae.brew.sh/cask/xkey)
   [![macOS](https://img.shields.io/badge/macOS-12.0+-green.svg)](https://www.apple.com/macos/)
-  [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+  [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 </div>
 
 ---
@@ -469,14 +469,14 @@ Lợi ích:
 
 XKey được phát triển dựa trên:
 
-- **OpenKey**: bộ gõ tiếng Việt mã nguồn mở
-- **Unikey**: bộ gõ tiếng Việt phổ biến
+- **[OpenKey](https://github.com/tuyenvm/OpenKey)** (© Tuyen Mai, GPL-3.0): một phần engine gõ được port sang Swift và sửa đổi
+- **[Unikey](https://www.unikey.org)** (© Pham Kim Long, LGPL-2.0-or-later): quy tắc nguyên âm và đặt dấu
 
 ---
 
 ## Giấy phép
 
-Dự án được phát hành dưới giấy phép MIT. Xem file [LICENSE](LICENSE) để biết thêm chi tiết.
+Dự án được phát hành dưới giấy phép GPL-3.0. Xem file [LICENSE](LICENSE) và [NOTICE.md](NOTICE.md) để biết thêm chi tiết.
 
 ---
 

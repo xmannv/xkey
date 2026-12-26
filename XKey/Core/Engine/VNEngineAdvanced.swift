@@ -5,6 +5,10 @@
 //  Advanced features implementation for VNEngine
 //  Ported from OpenKey Engine.cpp
 //
+//  Copyright (C) 2019 Tuyen Mai (OpenKey)
+//  Copyright (C) 2025-2026 XKey Contributors
+//  Modified from OpenKey since 2025. Licensed under GPL-3.0, see LICENSE and NOTICE.md.
+//
 
 import Foundation
 

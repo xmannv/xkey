@@ -145,7 +145,7 @@ struct AboutSection: View {
                 Spacer()
                 
                 // Copyright
-                Text("Inspired by Openkey & Unikey.")
+                Link("Dựa trên OpenKey & Unikey. Phát hành theo GPL-3.0, không kèm bảo hành.", destination: URL(string: "https://github.com/xmannv/xkey/blob/main/NOTICE.md")!)
                     .font(.caption2)
                     .foregroundColor(.secondary)
                     .padding(.bottom, 16)

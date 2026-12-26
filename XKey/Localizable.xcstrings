@@ -3267,18 +3267,18 @@
         }
       }
     },
-    "Inspired by Openkey & Unikey.": {
+    "Dựa trên OpenKey & Unikey. Phát hành theo GPL-3.0, không kèm bảo hành.": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inspired by Openkey & Unikey."
+            "value": "Based on OpenKey & Unikey. Licensed under GPL-3.0, with no warranty."
           }
         },
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "Inspired by Openkey & Unikey."
+            "value": "基于 OpenKey 和 Unikey。以 GPL-3.0 许可发布，不提供任何担保。"
           }
         }
       }

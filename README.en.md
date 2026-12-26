@@ -8,7 +8,7 @@
   [![Version](https://img.shields.io/badge/dynamic/regex?url=https%3A%2F%2Fraw.githubusercontent.com%2Fxmannv%2Fxkey%2Frefs%2Fheads%2Fmain%2FVersion.xcconfig&search=MARKETING_VERSION%5Cs%2A%3D%5Cs%2A%28%5B0-9.%5D%2B%29&replace=%241&label=version)](https://github.com/xmannv/xkey/releases)
   [![Homebrew Cask](https://img.shields.io/homebrew/cask/v/xkey?label=homebrew%20cask)](https://formulae.brew.sh/cask/xkey)
   [![macOS](https://img.shields.io/badge/macOS-12.0+-green.svg)](https://www.apple.com/macos/)
-  [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+  [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 </div>
 
 ---
@@ -469,14 +469,14 @@ Benefits:
 
 XKey is built upon:
 
-- **OpenKey**: an open-source Vietnamese input method
-- **Unikey**: a popular Vietnamese input method
+- **[OpenKey](https://github.com/tuyenvm/OpenKey)** (© Tuyen Mai, GPL-3.0): parts of the typing engine, ported to Swift and modified
+- **[Unikey](https://www.unikey.org)** (© Pham Kim Long, LGPL-2.0-or-later): vowel and tone placement rules
 
 ---
 
 ## License
 
-This project is released under the MIT license. See the [LICENSE](LICENSE) file for details.
+This project is released under the GPL-3.0 license. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) for details.
 
 ---
 
