@@ -334,6 +334,10 @@ final class TapEventSource {
         guard !isRunning else { return }
         isRunning = true
 
+        handler.onKeyDown = { [secureInputMonitor] in
+            secureInputMonitor.noteKeystroke()
+        }
+
         // Listen for app activation changes to reset engine buffer
         // This prevents buffer from previous app affecting typing in new app
         appSwitchObserver = NSWorkspace.shared.notificationCenter.addObserver(
@@ -493,6 +497,7 @@ final class TapEventSource {
     func stop() {
         guard isRunning else { return }
         isRunning = false
+        handler.onKeyDown = nil
 
         // Drop every AX pass this source has in flight, and the one waiting behind it.
         // Bumping the generation is what the main-thread stage checks, so an in-flight

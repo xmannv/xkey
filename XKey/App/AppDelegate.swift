@@ -87,7 +87,8 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             switch transition {
             case .becameActive(let observation), .holderChanged(let observation):
                 let appName = observation.holderAppName
-                self.debugWindowController?.logEvent("⚠️ Secure Input đang BẬT bởi '\(appName)' — XKey không thể nhận phím!")
+                let dropped = self.keyboardHandler?.resetForSecureInput() ?? 0
+                self.debugWindowController?.logEvent("⚠️ Secure Input đang BẬT bởi '\(appName)' — XKey không thể nhận phím! (xóa \(dropped) ký tự trong buffer)")
                 self.debugWindowController?.updateStatus("⚠️ Secure Input: \(appName)")
             case .becameInactive:
                 self.debugWindowController?.logEvent("✅ Secure Input đã TẮT — XKey hoạt động bình thường")

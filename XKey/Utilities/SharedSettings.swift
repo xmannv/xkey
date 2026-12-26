@@ -81,6 +81,7 @@ enum SharedSettingsKey: String {
     case showDockIcon = "XKey.showDockIcon"
     case startAtLogin = "XKey.startAtLogin"
     case menuBarIconStyle = "XKey.menuBarIconStyle"
+    case secureInputToastPosition = "XKey.secureInputToastPosition"
     case statusBarClickToToggle = "XKey.statusBarClickToToggle"
     case appLanguage = "XKey.appLanguage"
     case autoCheckForUpdates = "XKey.autoCheckForUpdates"
@@ -1007,6 +1008,14 @@ class SharedSettings {
     var menuBarIconStyle: String {
         get { readString(forKey: SharedSettingsKey.menuBarIconStyle.rawValue) ?? "X" }
         set { writeString(newValue, forKey: SharedSettingsKey.menuBarIconStyle.rawValue) }
+    }
+
+    var secureInputToastPosition: OverlayPosition {
+        get {
+            readString(forKey: SharedSettingsKey.secureInputToastPosition.rawValue)
+                .flatMap(OverlayPosition.init(rawValue:)) ?? .bottomCenter
+        }
+        set { writeString(newValue.rawValue, forKey: SharedSettingsKey.secureInputToastPosition.rawValue) }
     }
 
     var statusBarClickToToggle: Bool {
@@ -2143,6 +2152,7 @@ class SharedSettings {
         if let style = MenuBarIconStyle(rawValue: menuBarIconStyle) {
             prefs.menuBarIconStyle = style
         }
+        prefs.secureInputToastPosition = secureInputToastPosition
         prefs.statusBarClickToToggle = statusBarClickToToggle
         if let lang = AppLanguage(rawValue: appLanguage) {
             prefs.appLanguage = lang
@@ -2314,6 +2324,7 @@ class SharedSettings {
         showDockIcon = prefs.showDockIcon
         startAtLogin = prefs.startAtLogin
         menuBarIconStyle = prefs.menuBarIconStyle.rawValue
+        secureInputToastPosition = prefs.secureInputToastPosition
         statusBarClickToToggle = prefs.statusBarClickToToggle
         appLanguage = prefs.appLanguage.rawValue
         autoCheckForUpdates = prefs.autoCheckForUpdates

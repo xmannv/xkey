@@ -90,6 +90,17 @@ final class InputArchitectureTests: XCTestCase {
         XCTAssertEqual(matches, ["Shared/InputSession/SecureInputDetector.swift"])
     }
 
+    func testBothTapHostsDropTypingStateWhenSecureInputTurnsOn() throws {
+        for path in ["XKey/App/AppDelegate.swift", "XKeyIM/TapController.swift"] {
+            let host = try source(path)
+            let transition = try XCTUnwrap(host.range(of: "case .becameActive(let observation)"), path)
+            let release = try XCTUnwrap(host.range(of: "case .becameInactive:"), path)
+            XCTAssertTrue(host[transition.lowerBound..<release.lowerBound]
+                .contains("resetForSecureInput()"), path)
+            XCTAssertEqual(host.components(separatedBy: "resetForSecureInput()").count, 2, path)
+        }
+    }
+
     func testOnlyTransportAdaptersImportTheirOSFrameworks() throws {
         XCTAssertTrue(try source("XKey/EventHandling/CGEventTransport.swift")
             .contains("import CoreGraphics"))

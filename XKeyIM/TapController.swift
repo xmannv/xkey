@@ -37,11 +37,12 @@ final class TapController {
             presenter: SecureInputOverlay.shared,
             ownsPresentation: { [weak self] in self?.activation.isActive == true },
             presentationEnabled: { SharedSettings.shared.vietnameseEnabled },
-            onTransition: { transition in
+            onTransition: { [weak self] transition in
                 switch transition {
                 case .becameActive(let observation), .holderChanged(let observation):
+                    let dropped = self?.handler?.resetForSecureInput() ?? 0
                     IMKitDebugger.shared.log(
-                        "Secure Input enabled by \(observation.holderAppName)",
+                        "Secure Input enabled by \(observation.holderAppName), dropped \(dropped) buffered chars",
                         category: "TAP"
                     )
                 case .becameInactive:

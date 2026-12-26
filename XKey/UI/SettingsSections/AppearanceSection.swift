@@ -48,6 +48,25 @@ struct AppearanceSection: View {
                     }
                 }
                 
+                SettingsGroup(title: "Cảnh báo Secure Input") {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("Vị trí hiển thị:", selection: $viewModel.preferences.secureInputToastPosition) {
+                            ForEach(OverlayPosition.screenPositions, id: \.self) { position in
+                                Text(LocalizedStringKey(position.displayName)).tag(position)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                        .fixedSize()
+                        .onChange(of: viewModel.preferences.secureInputToastPosition) { position in
+                            SecureInputOverlay.shared.preview(at: position)
+                        }
+
+                        Text("Cảnh báo hiện khi một ứng dụng bật Secure Input khiến XKey không nhận được phím.")
+                            .font(.caption)
+                            .foregroundColor(.secondary)
+                    }
+                }
+                
                 SettingsGroup(title: "Ngôn ngữ") {
                     VStack(alignment: .leading, spacing: 8) {
                         Picker("", selection: $viewModel.preferences.appLanguage) {

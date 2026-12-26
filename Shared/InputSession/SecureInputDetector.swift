@@ -76,6 +76,33 @@ final class SystemSecureInputDetector: SecureInputDetecting {
                                       holderAppName: "Unknown")
     }
 
+    /// Name of a running headless browser that may be the real holder, or nil.
+    ///
+    /// macOS reports the frontmost app as the holder even when a background process turned
+    /// Secure Input on, and no public API names the caller. Measured: Playwright's
+    /// chrome-headless-shell turns it on for every focused password field, reported as the
+    /// terminal in front. Presence is a hint, not proof, so callers must word it as one.
+    /// Lists every process (~4ms for 1400), so call it per warning, never per keystroke.
+    static func backgroundBrowserSuspect() -> String? {
+        var pids = [pid_t](repeating: 0, count: Int(proc_listallpids(nil, 0)) + 64)
+        let count = Int(proc_listallpids(&pids, Int32(pids.count * MemoryLayout<pid_t>.size)))
+        var buffer = [CChar](repeating: 0, count: Int(MAXPATHLEN) * 4)
+        let paths = pids.prefix(max(count, 0)).lazy.compactMap { pid -> String? in
+            proc_pidpath(pid, &buffer, UInt32(buffer.count)) > 0 ? String(cString: buffer) : nil
+        }
+        return headlessBrowserName(inExecutablePaths: paths)
+    }
+
+    static func headlessBrowserName<S: Sequence>(inExecutablePaths paths: S) -> String?
+    where S.Element == String {
+        for path in paths {
+            let name = (path as NSString).lastPathComponent
+            // "chrome-headless-shell" today, "headless_shell" in older Playwright builds.
+            if name.contains("headless-shell") || name.contains("headless_shell") { return name }
+        }
+        return nil
+    }
+
     static var isXKeyIMSelectedInputSource: Bool {
         guard let source = TISCopyCurrentKeyboardInputSource()?.takeRetainedValue(),
               let pointer = TISGetInputSourceProperty(source, kTISPropertyInputSourceID)

@@ -34,14 +34,52 @@ final class PassiveOverlayPanel: NSPanel {
 
 // MARK: - Overlay Position
 
-/// Where the overlay should appear on screen
-enum OverlayPosition {
+/// Where the overlay should appear on screen. Raw values are persisted, do not rename.
+enum OverlayPosition: String, Codable, CaseIterable {
     /// Near the current mouse cursor
     case nearMouse
-    /// Top-center of the main screen
+    // Relative to the visible area (no menu bar, no Dock) of the main screen
+    case topLeft
     case topCenter
-    /// Bottom-center of the main screen
+    case topRight
+    case center
+    case bottomLeft
     case bottomCenter
+    case bottomRight
+
+    /// The positions a user can pick for a warning toast.
+    static let screenPositions = allCases.filter { $0 != .nearMouse }
+
+    // Returns raw Vietnamese key (source language). UI wraps with LocalizedStringKey for catalog lookup.
+    var displayName: String {
+        switch self {
+        case .nearMouse: return "Gần con trỏ chuột"
+        case .topLeft: return "Trên bên trái"
+        case .topCenter: return "Trên chính giữa"
+        case .topRight: return "Trên bên phải"
+        case .center: return "Giữa màn hình"
+        case .bottomLeft: return "Dưới bên trái"
+        case .bottomCenter: return "Dưới chính giữa"
+        case .bottomRight: return "Dưới bên phải"
+        }
+    }
+
+    /// Bottom-left corner of a window of `size` placed at this position inside `frame`.
+    func origin(for size: NSSize, in frame: NSRect, margin: CGFloat = 10) -> NSPoint {
+        let x: CGFloat
+        switch self {
+        case .topLeft, .bottomLeft: x = frame.minX + margin
+        case .topRight, .bottomRight: x = frame.maxX - size.width - margin
+        case .nearMouse, .topCenter, .center, .bottomCenter: x = frame.midX - size.width / 2
+        }
+        let y: CGFloat
+        switch self {
+        case .topLeft, .topCenter, .topRight: y = frame.maxY - size.height - margin
+        case .bottomLeft, .bottomCenter, .bottomRight: y = frame.minY + margin
+        case .nearMouse, .center: y = frame.midY - size.height / 2
+        }
+        return NSPoint(x: x, y: y)
+    }
 }
 
 // MARK: - FloatingOverlay
@@ -202,34 +240,17 @@ class FloatingOverlay {
     
     /// Calculate window origin based on position mode
     private func calculateOrigin(for position: OverlayPosition, contentSize: NSSize) -> NSPoint {
-        switch position {
-        case .nearMouse:
+        if position == .nearMouse {
             let mouseLocation = NSEvent.mouseLocation
             return NSPoint(
                 x: mouseLocation.x - contentSize.width / 2,
                 y: mouseLocation.y - contentSize.height - 15
             )
-            
-        case .topCenter:
-            guard let screen = NSScreen.main else {
-                return NSPoint(x: 100, y: 100)
-            }
-            let screenFrame = screen.visibleFrame
-            return NSPoint(
-                x: screenFrame.midX - contentSize.width / 2,
-                y: screenFrame.maxY - contentSize.height - 10
-            )
-            
-        case .bottomCenter:
-            guard let screen = NSScreen.main else {
-                return NSPoint(x: 100, y: 100)
-            }
-            let screenFrame = screen.visibleFrame
-            return NSPoint(
-                x: screenFrame.midX - contentSize.width / 2,
-                y: screenFrame.minY + 10
-            )
         }
+        guard let screen = NSScreen.main else {
+            return NSPoint(x: 100, y: 100)
+        }
+        return position.origin(for: contentSize, in: screen.visibleFrame)
     }
     
     private func onMainThread(_ block: @escaping () -> Void) {

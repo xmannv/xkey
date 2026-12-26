@@ -394,6 +394,160 @@ final class SecureInputMonitorTests: XCTestCase {
         XCTAssertEqual(SecureInputWarningStyle.fadeDuration, 0.25)
     }
 
+    func testToastPositionsStayInsideTheVisibleFrame() {
+        // Offset frame: a second display with a Dock and a menu bar.
+        let frame = NSRect(x: 1000, y: 200, width: 800, height: 600)
+        let size = NSSize(width: 200, height: 50)
+        let expected: [OverlayPosition: NSPoint] = [
+            .topLeft: NSPoint(x: 1010, y: 740), .topCenter: NSPoint(x: 1300, y: 740),
+            .topRight: NSPoint(x: 1590, y: 740), .center: NSPoint(x: 1300, y: 475),
+            .bottomLeft: NSPoint(x: 1010, y: 210), .bottomCenter: NSPoint(x: 1300, y: 210),
+            .bottomRight: NSPoint(x: 1590, y: 210),
+        ]
+
+        XCTAssertEqual(Set(OverlayPosition.screenPositions), Set(expected.keys))
+        for (position, origin) in expected {
+            XCTAssertEqual(position.origin(for: size, in: frame), origin, position.rawValue)
+        }
+    }
+
+    func testHeadlessBrowserIsNamedOnlyFromItsOwnExecutable() {
+        let shell = "/x/chromium_headless_shell-1259/chrome-headless-shell-mac-arm64/chrome-headless-shell"
+        let rex = "/Applications/Rex.app/Contents/MacOS/Rex"
+
+        XCTAssertEqual(SystemSecureInputDetector.headlessBrowserName(inExecutablePaths: [rex, shell]),
+                       "chrome-headless-shell")
+        // The folder name alone must not match: ffmpeg or a crash handler can live there.
+        XCTAssertNil(SystemSecureInputDetector.headlessBrowserName(
+            inExecutablePaths: [rex, "/x/chromium_headless_shell-1259/crashpad_handler"]))
+    }
+
+    // MARK: - Keystroke watch
+
+    func testShortSecureIntervalAfterAKeystrokeIsSeenWithoutAPoll() {
+        let detector = Detector()
+        let transitions = TransitionRecorder()
+        let monitor = makeMonitor(detector: detector, presenter: Presenter(), transitions: transitions)
+        defer { monitor.invalidate() }
+        let holder = observation(pid: 101, name: "1Password")
+
+        monitor.noteKeystroke()
+        detector.observation = holder
+        spin(0.3)
+        detector.observation = .inactive
+        spin(0.3)
+
+        XCTAssertEqual(transitions.values, [.becameActive(holder), .becameInactive])
+    }
+
+    func testAKeystrokeClearsAStaleActiveStateSoTheSameHolderCountsAgain() {
+        let detector = Detector()
+        let transitions = TransitionRecorder()
+        let monitor = makeMonitor(detector: detector, presenter: Presenter(), transitions: transitions)
+        defer { monitor.invalidate() }
+        let holder = observation(pid: 101, name: "1Password")
+
+        detector.observation = holder
+        monitor.evaluate()
+        // Released, but no poll has seen it yet when the next key reaches the tap.
+        detector.observation = .inactive
+        monitor.noteKeystroke()
+        detector.observation = holder
+        spin(0.3)
+
+        XCTAssertEqual(transitions.values,
+                       [.becameActive(holder), .becameInactive, .becameActive(holder)])
+    }
+
+    func testKeystrokeWatchStopsWhenTypingStopsAndWhenInvalidated() {
+        let idle = makeMonitor(detector: Detector(), presenter: Presenter(),
+                               transitions: TransitionRecorder())
+        idle.keystrokeWatchIdleLimit = 0.2
+        idle.noteKeystroke()
+        XCTAssertNotNil(idle.keystrokeWatchTimer)
+        spin(0.6)
+        XCTAssertNil(idle.keystrokeWatchTimer)
+
+        let invalidated = makeMonitor(detector: Detector(), presenter: Presenter(),
+                                      transitions: TransitionRecorder())
+        invalidated.noteKeystroke()
+        invalidated.invalidate()
+        spin(0.3)
+        XCTAssertNil(invalidated.keystrokeWatchTimer)
+    }
+
+    // MARK: - Engine buffer across Secure Input
+
+    func testToneKeyAfterSecureInputDoesNotRewriteTextTheEngineNeverSaw() throws {
+        // Without the reset the last key turned "toan secret " into "toan secroán".
+        XCTAssertEqual(try typeAcrossSecureInput(before: "toan", blind: " secret ", after: "s"),
+                       "toan secret s")
+        XCTAssertEqual(try typeAcrossSecureInput(before: "tieen", blind: "xyz", after: "gs"),
+                       "tiênxyzgs")
+    }
+
+    func testWordTypedAfterSecureInputComposesAndIsNotCutByTheLateRelease() throws {
+        // The watch sees the release only after the first keys of the new word.
+        XCTAssertEqual(try typeAcrossSecureInput(before: "", blind: "pw ", after: "tieengs",
+                                                 spinAfterKey: 3),
+                       "pw tiếng")
+    }
+
+    /// Types through the real handler, wired to the monitor by TapEventSource as in both
+    /// hosts. `blind` reaches only the screen, the way keys do while the tap is blinded.
+    private func typeAcrossSecureInput(before: String, blind: String, after: String,
+                                       spinAfterKey: Int? = nil) throws -> String {
+        let sink = ScreenSink()
+        let handler = KeyboardEventHandler(transport: CGEventTransport(sink: sink))
+        handler.engine.reset()
+        let detector = Detector()
+        let monitor = SecureInputMonitor(
+            detector: detector,
+            capabilities: XKey.HostCapabilities(supported: []),
+            presenter: Presenter(),
+            ownsPresentation: { false },
+            onTransition: { transition in
+                if transition != .becameInactive { handler.resetForSecureInput() }
+            }
+        )
+        let source = TapEventSource(handler: handler, isActiveHost: { true },
+                                    secureInputMonitor: monitor)
+        source.start()
+        defer {
+            source.stop()
+            monitor.invalidate()
+        }
+
+        func type(_ text: String) throws {
+            for (index, character) in text.enumerated() {
+                let keyCode = CGKeyCode(VietnameseData.keyCode(for: character) ?? 0)
+                let event = try XCTUnwrap(CGEvent(keyboardEventSource: nil, virtualKey: keyCode, keyDown: true))
+                event.flags = []
+                var utf16 = Array(String(character).utf16)
+                event.keyboardSetUnicodeString(stringLength: utf16.count, unicodeString: &utf16)
+                let proxy = try XCTUnwrap(CGEventTapProxy(bitPattern: 1))
+                if handler.processKeyEvent(event, type: .keyDown, proxy: proxy) != nil {
+                    sink.text.append(character)
+                }
+                if index + 1 == spinAfterKey { spin(0.3) }
+            }
+        }
+
+        try type(before)
+        detector.observation = observation(pid: 101, name: "1Password")
+        // Nothing typed yet means no watch: the host's own poll is what sees this one.
+        if before.isEmpty { monitor.evaluate() }
+        spin(0.3)
+        sink.text += blind
+        detector.observation = .inactive
+        try type(after)
+        return sink.text
+    }
+
+    private func spin(_ seconds: TimeInterval) {
+        RunLoop.main.run(until: Date().addingTimeInterval(seconds))
+    }
+
     private func observation(pid: pid_t, name: String) -> SecureInputObservation {
         SecureInputObservation(isEnabled: true, holderPID: pid, holderAppName: name)
     }
@@ -416,6 +570,24 @@ final class SecureInputMonitorTests: XCTestCase {
             onTransition: { transitions.append($0) }
         )
     }
+}
+
+/// Applies injections to a string the way a compliant client does.
+private final class ScreenSink: CGEventInjectionSink {
+    var text = ""
+    var debugCallback: ((String) -> Void)?
+    var prefersAsyncDirectInjection = false
+
+    func inject(backspaceCount: Int, characters: [VNCharacter], codeTable: CodeTable,
+                proxy: CGEventTapProxy?) {
+        text.removeLast(min(backspaceCount, text.count))
+        text += characters.map { $0.unicode(codeTable: .unicode) }.joined()
+    }
+
+    func waitForInjectionComplete() {}
+    func markNewSession(cursorMoved: Bool, preserveMidSentence: Bool) {}
+    func resetMidSentenceFlag() {}
+    func clearMethodCache() {}
 }
 
 private final class TransitionRecorder: @unchecked Sendable {

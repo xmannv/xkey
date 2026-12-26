@@ -50,6 +50,15 @@ final class SecureInputMonitor: @unchecked Sendable {
     private var pendingRemind = false
     private var settleWorkItem: DispatchWorkItem?
 
+    /// How often the keystroke watch samples. Short enough that a Secure Input interval
+    /// long enough to swallow a typed key is seen while it is still on.
+    private static let keystrokeWatchInterval: TimeInterval = 0.1
+    /// How long the watch outlives the last key; after that the host's slow poll is enough.
+    var keystrokeWatchIdleLimit: TimeInterval = 10
+    /// Main thread only, like the tap callback that feeds them.
+    private(set) var keystrokeWatchTimer: Timer?
+    private var lastKeystrokeAt: TimeInterval = 0
+
     init(
         detector: SecureInputDetecting,
         stateMachine: SecureInputStateMachine = SecureInputStateMachine(),
@@ -126,6 +135,33 @@ final class SecureInputMonitor: @unchecked Sendable {
             settleWorkItem = work
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25, execute: work)
+    }
+
+    /// Call on the main thread for every key the event tap hands to the engine.
+    ///
+    /// Secure Input blinds the tap, so keys typed while it is on reach the screen but not
+    /// the engine. The host drops the engine's buffer on the transition, which only works
+    /// if the transition is seen: the 2s poll misses a short interval that brings no focus
+    /// event, and the next tone key then rewrites text the engine never saw. Sampling fast
+    /// only around typing closes that gap without waking an idle machine.
+    func noteKeystroke() {
+        lastKeystrokeAt = ProcessInfo.processInfo.systemUptime
+        guard keystrokeWatchTimer == nil else { return }
+        // A key reached the tap, so an "active" state left over from the slow poll is stale.
+        // Clearing it now lets a re-activation by the same holder count as a transition.
+        evaluate()
+        let timer = Timer(timeInterval: Self.keystrokeWatchInterval, repeats: true) { [weak self] timer in
+            guard let self, self.withState({ self.isValid }),
+                  ProcessInfo.processInfo.systemUptime - self.lastKeystrokeAt < self.keystrokeWatchIdleLimit
+            else {
+                timer.invalidate()
+                self?.keystrokeWatchTimer = nil
+                return
+            }
+            self.evaluate()
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        keystrokeWatchTimer = timer
     }
 
     func invalidate() {

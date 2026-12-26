@@ -26,6 +26,9 @@ class KeyboardEventHandler: EventTapManager.EventTapDelegate {
     // Debug logging callback
     var debugLogCallback: ((String) -> Void)?
 
+    /// Called on the main thread for each keyDown, before the engine handles it.
+    var onKeyDown: (() -> Void)?
+
     /// Inject asynchronously, off the event-tap callback, with direct posting. Set by
     /// TapEnvironment: true for the XKeyIM host, whose tap runs on the main thread of the
     /// active input method — the thread the focused app waits on for every injected event.
@@ -403,6 +406,7 @@ class KeyboardEventHandler: EventTapManager.EventTapDelegate {
         // Modifier-only hotkeys trigger on release. Physical flagsChanged events must
         // not clear undo state before EventTapManager observes that release.
         guard type == .keyDown else { return event }
+        onKeyDown?()
         guard let inputEvent = transport.normalize(event, type: type) else {
             return event
         }
@@ -533,6 +537,17 @@ class KeyboardEventHandler: EventTapManager.EventTapDelegate {
                                       modifiers: [],
                                       isRepeat: false))
         transport.reset(cursorMoved: true, preserveMidSentence: false)
+    }
+
+    /// Secure Input just turned on: the tap misses every key until it turns off, so the
+    /// buffer and history stop describing the screen. Never call this when it turns off —
+    /// that is observed late and would cut the word being typed.
+    /// - Returns: how many buffered characters were dropped, for the host's log
+    @discardableResult
+    func resetForSecureInput() -> Int {
+        let dropped = engine.buffer.count
+        resetWithCursorMoved()
+        return dropped
     }
 
     /// Reset engine when app switches
