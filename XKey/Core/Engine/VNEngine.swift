@@ -637,7 +637,7 @@ class VNEngine {
         // so we should NOT insert it again. Only insert key for normal restore (undo mark).
         if hookState.code == UInt8(vRestore) && hookState.extCode != 5 {
             let undoDisabledKey = tempDisableKey
-            buffer.markLastModifierEscaped(keyCode: keyCode)
+            buffer.markLastModifierEscaped(matching: modifierKeysForUndo(keyCode))
             insertKey(keyCode: keyCode, isCaps: isCaps)
             // insertKey's phonetic recheck ignores vowel clusters, so it would re-enable marks
             // after a circumflex undo ("queuee" + "s" → "queúe"). Keep the word literal.
@@ -1395,6 +1395,29 @@ class VNEngine {
         rawKeyOverride = rawKey
         defer { rawKeyOverride = previous }
         body()
+    }
+
+    /// Returns the set of modifier keyCodes that can represent the same diacritic/mark
+    /// when undoing in Adaptive mode (e.g. VNI '7'/'8' undone by Telex 'w' and vice versa)
+    private func modifierKeysForUndo(_ keyCode: UInt16) -> Set<UInt16> {
+        guard vAdaptiveEnabled else {
+            return [keyCode]
+        }
+        switch keyCode {
+        case VietnameseData.KEY_W: return [VietnameseData.KEY_W, VietnameseData.KEY_7, VietnameseData.KEY_8]
+        case VietnameseData.KEY_7: return [VietnameseData.KEY_7, VietnameseData.KEY_W]
+        case VietnameseData.KEY_8: return [VietnameseData.KEY_8, VietnameseData.KEY_W]
+        case VietnameseData.KEY_6: return [VietnameseData.KEY_6, VietnameseData.KEY_A, VietnameseData.KEY_E, VietnameseData.KEY_O]
+        case VietnameseData.KEY_A: return [VietnameseData.KEY_A, VietnameseData.KEY_6]
+        case VietnameseData.KEY_E: return [VietnameseData.KEY_E, VietnameseData.KEY_6]
+        case VietnameseData.KEY_O: return [VietnameseData.KEY_O, VietnameseData.KEY_6]
+        case VietnameseData.KEY_S, VietnameseData.KEY_1: return [VietnameseData.KEY_S, VietnameseData.KEY_1]
+        case VietnameseData.KEY_F, VietnameseData.KEY_2: return [VietnameseData.KEY_F, VietnameseData.KEY_2]
+        case VietnameseData.KEY_R, VietnameseData.KEY_3: return [VietnameseData.KEY_R, VietnameseData.KEY_3]
+        case VietnameseData.KEY_X, VietnameseData.KEY_4: return [VietnameseData.KEY_X, VietnameseData.KEY_4]
+        case VietnameseData.KEY_J, VietnameseData.KEY_5: return [VietnameseData.KEY_J, VietnameseData.KEY_5]
+        default: return [keyCode]
+        }
     }
 
     /// Insert a new character into the buffer

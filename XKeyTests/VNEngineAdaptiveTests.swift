@@ -334,4 +334,170 @@ class VNEngineAdaptiveTests: XCTestCase {
         XCTAssertEqual(simulateAdaptive("lot660", checkSpelling: 0), "lot60")
         XCTAssertEqual(simulateAdaptive("lota660", checkSpelling: 0), "lota60")
     }
+
+    func testAdaptive_CrossConventionUndo_EscapesCancelledModifierBothWays() {
+        func simulateAdaptive(_ seq: String, checkSpelling: Int) -> String {
+            engine.reset()
+            engine.vAdaptiveEnabled = true
+            engine.vInputType = 0
+            engine.vCheckSpelling = checkSpelling
+            var screen = ""
+            for ch in seq {
+                let kc = VietnameseData.keyCode(for: ch) ?? 0
+                let r = engine.processKey(character: ch, keyCode: kc, isUppercase: ch.isUppercase)
+                if r.shouldConsume {
+                    if r.backspaceCount > 0 {
+                        screen.removeLast(min(r.backspaceCount, screen.count))
+                    }
+                    screen += r.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined()
+                } else {
+                    screen.append(ch)
+                }
+            }
+            return screen
+        }
+
+        // Horn/breve, circumflex, and tone marks undone across VNI <-> Telex
+        let casesBothSpellModes: [(String, String)] = [
+            // Horn / breve (7/8 <-> w)
+            ("co7wd", "cowd"),
+            ("la8wd", "lawd"),
+            ("cow7d", "co7d"),
+            ("law8d", "la8d"),
+            ("cu7wd", "cuwd"),
+            ("cuw7d", "cu7d"),
+            ("cuo7wd", "cuowd"),
+            ("cuow7d", "cuo7d"),
+            // Circumflex (6 <-> a/e/o)
+            ("ca6ad", "caad"),
+            ("caa6d", "ca6d"),
+            ("co6od", "cood"),
+            ("coo6d", "co6d"),
+            ("ce6ed", "ceed"),
+            ("cee6d", "ce6d"),
+            ("lot6od", "lotod"),
+            // Tone marks (1..5 <-> s/f/r/x/j)
+            ("la1sd", "lasd"),
+            ("las1d", "la1d"),
+            ("la2fd", "lafd"),
+            ("laf2d", "la2d"),
+            ("la3rd", "lard"),
+            ("lar3d", "la3d"),
+            ("la4xd", "laxd"),
+            ("lax4d", "la4d"),
+            ("la5jd", "lajd"),
+            ("laj5d", "la5d"),
+        ]
+
+        for checkSpelling in [0, 1] {
+            for (input, expected) in casesBothSpellModes {
+                XCTAssertEqual(simulateAdaptive(input, checkSpelling: checkSpelling), expected,
+                               "Adaptive cross-convention undo (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+    }
+
+    /// Text that cannot be Vietnamese goes back to the digits typed, not to a/e/o/w.
+    func testAdaptive_VniRawKeyHistory_ClustersAndLetterTail() {
+        let cases: [(String, String)] = [
+            // Single vowel
+            ("ca6d", "ca6d"),
+            ("co7d", "co7d"),
+            ("la8d", "la8d"),
+            // Vowel cluster
+            ("cuon6b", "cuon6b"),
+            ("cuon7b", "cuon7b"),
+            ("coi7d", "coi7d"),
+            ("loa8d", "loa8d"),
+            // Not a real word: "oit" is not a Vietnamese rime, so '7' takes the VNI fallback path in
+            // handleVowelKey. That path must also store '7', not 'w' (it used to give "coitwd").
+            ("coit7d", "coit7d"),
+            // The same digit twice cancels the mark and leaves one digit
+            ("cuon66b", "cuon6b"),
+            ("cua77d", "cua7d"),
+            ("loa88d", "loa8d"),
+        ]
+        for checkSpelling in [0, 1] {
+            engine.useSpellCheckingBefore = checkSpelling == 1  // reset() restores vCheckSpelling from this
+            for (input, expected) in cases {
+                let keys = input.map { ($0, VietnameseData.keyCode(for: $0) ?? 0) }
+                XCTAssertEqual(typeAdaptive(keys), expected,
+                               "Adaptive (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+    }
+
+    func testAdaptive_VniRawKeyHistory_BackspaceAfterRejectedDigit() {
+        for checkSpelling in [0, 1] {
+            engine.useSpellCheckingBefore = checkSpelling == 1  // reset() restores vCheckSpelling from this
+            // '6' is rejected on "hoa" and must be stored once, so one backspace removes it.
+            XCTAssertEqual(typeAdaptive([
+                ("h", VietnameseData.KEY_H), ("o", VietnameseData.KEY_O), ("a", VietnameseData.KEY_A),
+                ("6", VietnameseData.KEY_6)
+            ]), "hoa6")
+            let bs = engine.processBackspace()
+            XCTAssertFalse(bs.shouldConsume)
+            XCTAssertEqual(engine.getCurrentWord(), "hoa")
+            let tone = engine.processKey(character: "1", keyCode: VietnameseData.KEY_1, isUppercase: false)
+            XCTAssertTrue(tone.shouldConsume)
+            XCTAssertEqual(tone.backspaceCount, 2)
+            XCTAssertEqual(tone.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined(), "oá")
+            XCTAssertEqual(engine.getCurrentWord(), "hoá")
+        }
+    }
+
+    /// Mark with one convention, cancel with the other: the cancelled key must not come back.
+    func testAdaptive_CrossConventionUndo_ClustersFinalsAndEnglish() {
+        let cases: [(String, String)] = [
+            // Each line: VNI mark cancelled by Telex, then Telex mark cancelled by VNI
+            // Vowel cluster
+            ("cua7wd", "cuawd"), ("cuaw7d", "cua7d"),
+            ("coi7wd", "coiwd"), ("coiw7d", "coi7d"),
+            ("loa8wd", "loawd"), ("loaw8d", "loa8d"),
+            // With a final consonant
+            ("cuon7wd", "cuonwd"), ("cuonw7d", "cuon7d"),
+            ("lan8wd", "lanwd"), ("lanw8d", "lan8d"),
+            ("lan1sd", "lansd"), ("lans1d", "lan1d"),
+            // English word
+            ("co7ward", "coward"), ("cow7ard", "co7ard"),
+            // Circumflex with a final consonant, Telex mark cancelled by VNI only
+            ("cuono6d", "cuon6d"),
+            ("tiene6d", "tien6d"),
+        ]
+        for checkSpelling in [0, 1] {
+            engine.useSpellCheckingBefore = checkSpelling == 1  // reset() restores vCheckSpelling from this
+            for (input, expected) in cases {
+                let keys = input.map { ($0, VietnameseData.keyCode(for: $0) ?? 0) }
+                XCTAssertEqual(typeAdaptive(keys), expected,
+                               "Adaptive cross-convention undo (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+    }
+
+    /// Only the cancelled key is dropped: in "co71wd", 'w' cancels '7' and the tone '1' stays.
+    func testAdaptive_CancelOneMark_KeepsTheOther() {
+        let cases: [(String, String)] = [
+            // VNI mark cancelled by Telex
+            ("co71wd", "co1wd"),
+            ("co7swd", "coswd"),
+            ("la81wd", "la1wd"),
+            ("ca61ad", "ca1ad"),
+            ("ces6ed", "cesed"),
+            // Telex mark cancelled by VNI
+            ("cow17d", "co17d"),
+            ("cows7d", "cos7d"),
+            ("law18d", "la18d"),
+            // Tone cancelled, vowel mark stays
+            ("co71sd", "co7sd"),
+            ("co7s1d", "co71d"),
+        ]
+        for checkSpelling in [0, 1] {
+            engine.useSpellCheckingBefore = checkSpelling == 1  // reset() restores vCheckSpelling from this
+            for (input, expected) in cases {
+                let keys = input.map { ($0, VietnameseData.keyCode(for: $0) ?? 0) }
+                XCTAssertEqual(typeAdaptive(keys), expected,
+                               "Cancel one mark (checkSpelling=\(checkSpelling)) '\(input)'")
+            }
+        }
+    }
 }

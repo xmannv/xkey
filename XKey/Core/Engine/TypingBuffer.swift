@@ -518,10 +518,10 @@ final class TypingBuffer {
     /// Flag the most recent modifier keystroke with `keyCode` as cancelled by an undo
     /// ("ửi" + "r" -> "ưir"). Only a modifier still on its entry qualifies: the dd undo
     /// already removed its modifier, so its base "d" is never flagged.
-    func markLastModifierEscaped(keyCode: UInt16) {
+    func markLastModifierEscaped(matching keyCodes: Set<UInt16>) {
         guard let idx = keystrokeSequence.lastIndex(where: { keystroke in
-            keystroke.keyCode == keyCode && entries.contains { entry in
-                entry.id == keystroke.entryId && entry.modifierKeystrokes.contains { $0.keyCode == keyCode }
+            keyCodes.contains(keystroke.keyCode) && entries.contains { entry in
+                entry.id == keystroke.entryId && entry.modifierKeystrokes.contains { $0.keyCode == keystroke.keyCode }
             }
         }) else { return }
         keystrokeSequence[idx].isEscaped = true
