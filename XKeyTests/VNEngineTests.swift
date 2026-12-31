@@ -3190,6 +3190,47 @@ class VNEngineTests: XCTestCase {
         XCTAssertEqual(engine.getCurrentWord(), "ae1", "'ae' can never be Vietnamese in VNI")
     }
 
+    /// Types `keys` in VNI and returns every result that rewrote the screen.
+    private func rewritesInVNI(typing keys: String) -> [(key: Character, backspaces: Int, text: String)] {
+        engine.reset()
+        engine.vInputType = 1
+        return keys.compactMap { ch in
+            let result = engine.processKey(character: Character(ch.lowercased()),
+                                           keyCode: VietnameseData.keyCode(for: ch) ?? 0,
+                                           isUppercase: ch.isUppercase)
+            guard result.shouldConsume else { return nil }
+            return (ch, result.backspaceCount,
+                    result.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined())
+        }
+    }
+
+    /// REGRESSION: once a word is proven non-Vietnamese the guard restores its raw keys.
+    /// When no mark was ever applied, the raw keys are what the screen already shows, so
+    /// deleting and retyping them is only a visible flash (~60 ms in a terminal).
+    func testEarlyLiteralGuard_UnmarkedWordIsNotRetyped() {
+        for spellCheck in [0, 1] {
+            engine.useSpellCheckingBefore = spellCheck == 1  // reset() restores vCheckSpelling from this
+            for word in ["kubernetes", "terminal", "password", "production", "screenshot", "world", "World", "KUBE"] {
+                let rewrites = rewritesInVNI(typing: word)
+                XCTAssertTrue(rewrites.isEmpty, "'\(word)' (spellCheck=\(spellCheck)) was retyped: \(rewrites)")
+                XCTAssertEqual(engine.getCurrentWord(), word)
+            }
+        }
+    }
+
+    /// A replacement starts at the first letter that actually changes.
+    func testProcessKey_KeepsUnchangedLeadingLetters() {
+        let tone = rewritesInVNI(typing: "truong72")
+        XCTAssertEqual(tone.map(\.backspaces), [4, 3])
+        XCTAssertEqual(tone.map(\.text), ["ương", "ờng"], "'ư' is already on screen when the tone lands on 'ơ'")
+        XCTAssertEqual(engine.getCurrentWord(), "trường")
+
+        let tilde = rewritesInVNI(typing: "nguyen64")
+        XCTAssertEqual(tilde.map(\.backspaces), [2, 2])
+        XCTAssertEqual(tilde.map(\.text), ["ên", "ễn"])
+        XCTAssertEqual(engine.getCurrentWord(), "nguyễn")
+    }
+
     /// REGRESSION: normal typing proper-name abbreviations must allow uppercase Đ
     /// followed by an uppercase consonant (ĐL/ĐN) without restoring to raw DDL/DDN.
     /// Lowercase đl/đn still follow normal spell-check path (no uppercase bypass).
