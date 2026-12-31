@@ -68,20 +68,37 @@ final class ScreenSimulationTests: XCTestCase {
         }
     }
 
-    /// Known desync: the 'w' key after a 2-vowel run whose ư/ơ horn-attach the
-    /// engine's internal validity check rejects returns
-    /// (shouldConsume: false, backspaceCount: 2, newCharacters: ["i","a"]) — a
-    /// phantom no-op revert that a compliant client (which only applies
-    /// backspaceCount/newCharacters when shouldConsume is true, per the
-    /// contract documented in this file's Screen.apply) never sees. The
-    /// client appends 'w' verbatim → screen becomes "iaw", but the engine's
-    /// buffer silently stayed "ia" (backspace-2 + reinsert "ia" cancels out
-    /// internally). Traced with debug prints on the minimal 3-key sequence
-    /// "i","a","w" — a known engine bug, fix tracked as follow-up (out of scope here).
-    func testKnownDesync_wAfterRejectedHornAttach() {
-        XCTExpectFailure("known engine diff bug: w after rejected horn attach — see testKnownDesync_wAfterRejectedHornAttach") {
-            assertInvariant(typing: "iaw")
+    /// 'w' after a vowel pair that cannot take a horn/breve stays a literal letter, so the
+    /// buffer must record it. It used to be dropped: the screen showed "meow", the engine
+    /// held "meo", and the next restore turned "meowing" into "mmeoing".
+    func testLiteralWAfterRejectedHornAttachStaysInBuffer() {
+        for word in ["iaw", "meow", "meowing", "seaworthy", "reawaken", "MEOWING"] {
+            assertInvariant(typing: word)
         }
+    }
+
+    /// VNI 7 takes the same path; the buffer must hold the digit typed, not the mapped 'w'.
+    func testLiteralVniDigitAfterRejectedHornAttachStaysInBuffer() {
+        let engine = VNEngine()
+        engine.vInputType = 1
+        for ch in "meo7" {
+            _ = engine.processKey(character: ch, keyCode: CGKeyCode(VietnameseData.keyCode(for: ch) ?? 0),
+                                  isUppercase: false)
+        }
+        XCTAssertEqual(engine.getCurrentWord(), "meo7")
+    }
+
+    /// Backspacing over that literal 'w' removes only the 'w', and the word stays editable.
+    func testBackspaceAfterLiteralWKeepsVowels() {
+        let engine = VNEngine()
+        for ch in "meow" {
+            _ = engine.processKey(character: ch, keyCode: CGKeyCode(VietnameseData.keyCode(for: ch) ?? 0),
+                                  isUppercase: false)
+        }
+        XCTAssertFalse(engine.processBackspace().shouldConsume)
+        XCTAssertEqual(engine.getCurrentWord(), "meo")
+        _ = engine.processKey(character: "f", keyCode: CGKeyCode(VietnameseData.KEY_F), isUppercase: false)
+        XCTAssertEqual(engine.getCurrentWord(), "mèo")
     }
 
     /// Deterministic LCG — no Date/Random so failures replay exactly.
@@ -89,33 +106,18 @@ final class ScreenSimulationTests: XCTestCase {
         mutating func next(_ n: Int) -> Int { s = s &* 6364136223846793005 &+ 1442695040888963407; return Int(s >> 33) % n } }
 
     /// One recorded divergence: screen.text != engine.getCurrentWord() right
-    /// after processing `key`. Captures the causing ProcessResult's fields so
-    /// known vs. new desyncs can be told apart precisely, not just by string
-    /// diffing screen/engine.
+    /// after processing `key`.
     private struct Divergence {
         let seq: String
         let key: Character
         let screen: String
         let engineWord: String
-        let shouldConsume: Bool
-        let backspaceCount: Int
-        let newCharCount: Int
-    }
-
-    /// Known root cause (see testKnownDesync_wAfterRejectedHornAttach): the
-    /// 'w' key after a vowel run whose horn-attach (ư/ơ) the
-    /// engine's internal validity check rejects returns a ProcessResult with
-    /// shouldConsume=false but a non-zero backspaceCount/newCharacters (a
-    /// phantom no-op revert never applied by a compliant client, since
-    /// Screen.apply only reads those fields when shouldConsume is true).
-    private func isKnownDesync(_ d: Divergence) -> Bool {
-        d.key == "w" && !d.shouldConsume && d.backspaceCount > 0 && d.newCharCount > 0
     }
 
     func testScreenTracksEngineFuzz() {
         // Fixed seed 0x5EED, 2000 iterations: no Date/Random so failures replay
-        // exactly. Does NOT assert per-key — instead collects every divergence,
-        // then classifies known vs. unknown below. Once a word's screen and
+        // exactly. Does NOT assert per-key — instead collects every divergence
+        // and asserts there is none below. Once a word's screen and
         // engine have diverged, every following key in that word trivially
         // stays diverged too (same root cause, not new evidence), so only the
         // FIRST divergence per iteration is recorded.
@@ -136,32 +138,14 @@ final class ScreenSimulationTests: XCTestCase {
                 screen.apply(r, keyChar: ch, engineOutput: emit(r))
                 let engineWord = engine.getCurrentWord()
                 if screen.text != engineWord {
-                    divergences.append(Divergence(seq: typed, key: ch, screen: screen.text, engineWord: engineWord,
-                                                  shouldConsume: r.shouldConsume, backspaceCount: r.backspaceCount,
-                                                  newCharCount: r.newCharacters.count))
+                    divergences.append(Divergence(seq: typed, key: ch, screen: screen.text, engineWord: engineWord))
                     break keyLoop
                 }
             }
         }
 
-        let known = divergences.filter(isKnownDesync)
-        let unknown = divergences.filter { !isKnownDesync($0) }
-
-        // Live gate: a NEW desync pattern (not matching the known 'w'
-        // phantom-revert shape) fails the test for real — this is what
-        // actually protects against regressions, unlike a blanket
-        // XCTExpectFailure over the whole loop would.
-        XCTAssertTrue(unknown.isEmpty,
-                      "NEW desync patterns: \(unknown.prefix(5).map { "'\($0.seq)' at '\($0.key)': screen='\($0.screen)' engine='\($0.engineWord)'" })")
-
-        // Known-bug visibility: stays failing (forcing cleanup) once the
-        // engine fix lands and `known` becomes empty — XCTExpectFailure's
-        // strict mode reports an unmatched-expectation failure when the
-        // inner assertion stops failing.
-        XCTExpectFailure("known engine diff bug: w after rejected horn attach — see testKnownDesync_wAfterRejectedHornAttach") {
-            XCTAssertTrue(known.isEmpty,
-                          "known desyncs: \(known.prefix(5).map { "'\($0.seq)' at '\($0.key)': screen='\($0.screen)' engine='\($0.engineWord)'" })")
-        }
+        XCTAssertTrue(divergences.isEmpty,
+                      "desyncs: \(divergences.prefix(5).map { "'\($0.seq)' at '\($0.key)': screen='\($0.screen)' engine='\($0.engineWord)'" })")
     }
 }
 

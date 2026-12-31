@@ -1788,10 +1788,16 @@ class VNEngine {
                           (v1Key == VietnameseData.KEY_O && v2Key == VietnameseData.KEY_A) {
                     typingWord[vowelStartIndex + 1] |= VNEngine.TONEW_MASK
                 } else {
-                    // Don't do anything
+                    // No horn/breve fits this vowel pair ("meo" + w): the key stays literal.
+                    // The client shows it, so the buffer must hold it too; otherwise a later
+                    // restore deletes one character too few ("meowing" -> "mmeoing").
+                    hookState.code = UInt8(vDoNothing)
+                    hookState.backspaceCount = 0
+                    hookState.newCharCount = 0
+                    insertKey(keyCode: keyCode, isCaps: isCaps)
                     tempDisableKey = true
                     isChanged = false
-                    hookState.code = UInt8(vDoNothing)
+                    return
                 }
                 
                 for i in vowelStartIndex..<Int(index) {
@@ -1800,9 +1806,7 @@ class VNEngine {
                 
                 // Track modifier keystroke for restore functionality (w→ư/ơ for multi-vowel)
                 // Add to the FIRST modified vowel (vowelStartIndex), not the last entry
-                if hookState.code != UInt8(vDoNothing) {
-                    insertStateAt(index: vowelStartIndex, keyCode: keyCode, isCaps: isCaps)
-                }
+                insertStateAt(index: vowelStartIndex, keyCode: keyCode, isCaps: isCaps)
             }
             
             return
