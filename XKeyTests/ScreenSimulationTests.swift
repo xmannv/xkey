@@ -77,6 +77,41 @@ final class ScreenSimulationTests: XCTestCase {
         }
     }
 
+    /// A rejected 'w' must leave the circumflex already on screen in the buffer too.
+    func testRejectedHornAttachKeepsCircumflexInBuffer() {
+        for word in ["eeaw", "seesaw", "hereaway"] {
+            assertInvariant(typing: word)
+        }
+    }
+
+    /// The ưo -> ươ auto-fix must not put a horn on the 'u' of "qu".
+    func testQuOnsetNeverTakesHornFromAutoFix() {
+        for word in ["quonwr", "quonrw", "quownr", "quowrn"] {
+            assertInvariant(typing: word)
+        }
+    }
+
+    /// "ưou" + consonant is not Vietnamese: the ưo -> ươ auto-fix must leave it alone.
+    func testHornAutoFixSkipsThreeVowelGroup() {
+        for word in ["wourn", "wournil", "woufnc", "worumu"] {
+            assertInvariant(typing: word)
+        }
+    }
+
+    /// With the wrong buffer ("qưởn") the dictionary rejected the word and undid it on space.
+    func testQuonWithHookSurvivesDictionaryCheckOnSpace() {
+        let engine = VNEngine()
+        engine.vCheckSpelling = 1
+        engine.vRestoreIfWrongSpelling = 1
+        engine.spellCheckVerdictOverride = { $0 == "quởn" }
+        for ch in "quonwr" {
+            _ = engine.processKey(character: ch, keyCode: CGKeyCode(VietnameseData.keyCode(for: ch) ?? 0),
+                                  isUppercase: false)
+        }
+        let result = engine.processWordBreak(character: " ")
+        XCTAssertFalse(result.shouldConsume, "restored to '\(emit(result))'")
+    }
+
     /// VNI 7 takes the same path; the buffer must hold the digit typed, not the mapped 'w'.
     func testLiteralVniDigitAfterRejectedHornAttachStaysInBuffer() {
         let engine = VNEngine()
