@@ -637,7 +637,7 @@ class VNEngine {
         // so we should NOT insert it again. Only insert key for normal restore (undo mark).
         if hookState.code == UInt8(vRestore) && hookState.extCode != 5 {
             let undoDisabledKey = tempDisableKey
-            buffer.markLastModifierEscaped(keyCode: keyCode)
+            buffer.markLastModifierEscaped(matching: modifierKeysForUndo(keyCode))
             insertKey(keyCode: keyCode, isCaps: isCaps)
             // insertKey's phonetic recheck ignores vowel clusters, so it would re-enable marks
             // after a circumflex undo ("queuee" + "s" → "queúe"). Keep the word literal.
@@ -1121,7 +1121,9 @@ class VNEngine {
                 let isKeyW = isKeyW(keyCode: keyCode, inputType: vInputType)
                 
                 if isKeyDouble {
-                    insertAOE(keyCode: keyForAEO, isCaps: isCaps)
+                    withRawKey(keyCode, when: keyForAEO != keyCode) {
+                        insertAOE(keyCode: keyForAEO, isCaps: isCaps)
+                    }
                 } else if isKeyW {
                     // VNI special validation for key 7 and key 8:
                     // Key 7: horn (móc) for 'o' → 'ơ' and 'u' → 'ư'  
@@ -1163,7 +1165,9 @@ class VNEngine {
                         }
                     }
                     if shouldProcess {
-                        insertW(keyCode: keyForAEO, isCaps: isCaps)
+                        withRawKey(keyCode, when: keyForAEO != keyCode) {
+                            insertW(keyCode: keyForAEO, isCaps: isCaps)
+                        }
                     } else {
                         // Not a valid VNI combination - will be handled in the outer "if !isChanged" block
                         isChanged = false
@@ -1203,7 +1207,9 @@ class VNEngine {
                 
                 if hasValidVowel {
                     logCallback?("handleVowelKey: VNI fallback - applying horn/breve via insertW()")
-                    insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps)
+                    withRawKey(keyCode, when: true) {
+                        insertW(keyCode: VietnameseData.KEY_W, isCaps: isCaps)
+                    }
                     return
                 }
             }
@@ -1377,8 +1383,46 @@ class VNEngine {
     
     // MARK: - Insert Functions
 
+    private var rawKeyOverride: UInt16?
+
+    /// Preserves the physical VNI key (6/7/8) while dispatching a mapped Telex key to insertAOE/insertW
+    private func withRawKey(_ rawKey: UInt16, when mapped: Bool, _ body: () -> Void) {
+        guard mapped else {
+            body()
+            return
+        }
+        let previous = rawKeyOverride
+        rawKeyOverride = rawKey
+        defer { rawKeyOverride = previous }
+        body()
+    }
+
+    /// Returns the set of modifier keyCodes that can represent the same diacritic/mark
+    /// when undoing in Adaptive mode (e.g. VNI '7'/'8' undone by Telex 'w' and vice versa)
+    private func modifierKeysForUndo(_ keyCode: UInt16) -> Set<UInt16> {
+        guard vAdaptiveEnabled else {
+            return [keyCode]
+        }
+        switch keyCode {
+        case VietnameseData.KEY_W: return [VietnameseData.KEY_W, VietnameseData.KEY_7, VietnameseData.KEY_8]
+        case VietnameseData.KEY_7: return [VietnameseData.KEY_7, VietnameseData.KEY_W]
+        case VietnameseData.KEY_8: return [VietnameseData.KEY_8, VietnameseData.KEY_W]
+        case VietnameseData.KEY_6: return [VietnameseData.KEY_6, VietnameseData.KEY_A, VietnameseData.KEY_E, VietnameseData.KEY_O]
+        case VietnameseData.KEY_A: return [VietnameseData.KEY_A, VietnameseData.KEY_6]
+        case VietnameseData.KEY_E: return [VietnameseData.KEY_E, VietnameseData.KEY_6]
+        case VietnameseData.KEY_O: return [VietnameseData.KEY_O, VietnameseData.KEY_6]
+        case VietnameseData.KEY_S, VietnameseData.KEY_1: return [VietnameseData.KEY_S, VietnameseData.KEY_1]
+        case VietnameseData.KEY_F, VietnameseData.KEY_2: return [VietnameseData.KEY_F, VietnameseData.KEY_2]
+        case VietnameseData.KEY_R, VietnameseData.KEY_3: return [VietnameseData.KEY_R, VietnameseData.KEY_3]
+        case VietnameseData.KEY_X, VietnameseData.KEY_4: return [VietnameseData.KEY_X, VietnameseData.KEY_4]
+        case VietnameseData.KEY_J, VietnameseData.KEY_5: return [VietnameseData.KEY_J, VietnameseData.KEY_5]
+        default: return [keyCode]
+        }
+    }
+
     /// Insert a new character into the buffer
     func insertKey(keyCode: UInt16, isCaps: Bool, isCheckSpelling: Bool = true) {
+        let keyCode = rawKeyOverride ?? keyCode
         let charDisplay = Self.keyCodeToChar(keyCode).map { " '\($0)'" } ?? ""
         logCallback?("insertKey: keyCode=\(keyCode)\(charDisplay), isCaps=\(isCaps), count=\(buffer.count)")
 
@@ -1422,6 +1466,7 @@ class VNEngine {
     /// though `recordKeystroke`'s auto-stamping would otherwise pin this to the last
     /// entry, not entries[index].
     func insertStateAt(index: Int, keyCode: UInt16, isCaps: Bool) {
+        let keyCode = rawKeyOverride ?? keyCode
         let stamped = buffer.addModifier(at: index, keystroke: RawKeystroke(keyCode: keyCode, isCaps: isCaps))
         buffer.recordKeystroke(stamped)
     }
