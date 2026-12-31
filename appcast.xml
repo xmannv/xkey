@@ -6,43 +6,26 @@
     <description>XKey - Vietnamese Input Method for macOS</description>
     <language>vi</language>
     <item>
-      <title>Version 1.2.34 (Build 20261226)</title>
-      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.34-20261226</link>
-      <sparkle:version>20261226</sparkle:version>
-      <sparkle:shortVersionString>1.2.34</sparkle:shortVersionString>
+      <title>Version 1.2.35 (Build 20261231)</title>
+      <link>https://github.com/xmannv/xkey/releases/tag/v1.2.35-20261231</link>
+      <sparkle:version>20261231</sparkle:version>
+      <sparkle:shortVersionString>1.2.35</sparkle:shortVersionString>
       <description><![CDATA[
         <p><h2>What's New</h2></p>
-<p>fix(secure-input): không gõ hỏng chữ khi Secure Input bật giữa chừng</p>
-<p>Khi Secure Input bật, macOS không gửi phím cho XKey nhưng chữ vẫn hiện</p>
-<p>trên màn hình. Buffer của engine vì vậy lệch với văn bản thật, và phím</p>
-<p>dấu gõ sau đó xóa nhầm chữ: "toan", " secret " (Secure Input bật), "s"</p>
-<p>ra "toan secroán" thay vì "toan secret s".</p>
+<p>Bản này sửa các lỗi khiến bộ gõ hiểu sai từ đang gõ.</p>
 <ul>
-<li>Xóa buffer khi Secure Input bật hoặc đổi app giữ, ở cả XKey và XKeyIM.</li>
+<li><strong>VNI:</strong> sửa lỗi crash khi gõ <code>qu0</code>, <code>qu10</code> (#347).</li>
+<li><strong>VNI và Adaptive:</strong> khi trả từ về đúng phím đã gõ, XKey giữ nguyên phím số <code>6</code>, <code>7</code>, <code>8</code> thay vì đổi thành chữ cái (#348).</li>
+<li><strong>Telex:</strong> chữ <code>quởn</code> không còn bị trả về <code>quonwr</code> khi bấm cách lúc bật kiểm tra chính tả (#350).</li>
+<li><strong>Telex:</strong> sửa các trường hợp bộ nhớ của bộ gõ lệch với chữ trên màn hình khi <code>w</code> không tạo được dấu, ví dụ <code>meowing</code>, <code>seesaw</code>, <code>wournil</code> (#349, #350).</li>
 </ul>
-<p>  Không xóa khi tắt, vì lúc đó được phát hiện trễ và sẽ cắt từ đang gõ.</p>
-<ul>
-<li>SecureInputMonitor.noteKeystroke(): kiểm tra mỗi 100ms trong lúc gõ,</li>
-</ul>
-<p>  ngừng sau 10 giây không gõ, để bắt được những lần bật ngắn mà chu kỳ</p>
-<p>  2 giây bỏ sót.</p>
-<p>Tên app trên cảnh báo: macOS báo app đang ở trước, kể cả khi tiến trình</p>
-<p>chạy ngầm mới là bên bật Secure Input (ví dụ Playwright headless chạy</p>
-<p>trong terminal). Nếu có chrome-headless-shell đang chạy, cảnh báo nêu tên</p>
-<p>nó như một khả năng, kèm tên app macOS báo.</p>
-<p>Vị trí cảnh báo: thêm lựa chọn trong Giao diện > Cảnh báo Secure Input,</p>
-<p>gồm 7 vị trí, có hiện mẫu khi chọn. Mặc định vẫn là dưới chính giữa.</p>
-<p>Hạn chế: từ đang gõ dở lúc Secure Input bật không được ghép tiếp, phần</p>
-<p>gõ sau tính là từ mới. Lần bật dưới 100ms có thể vẫn bị bỏ sót.</p>
-<p>Test: XKeyTests 900 pass, 15 skip, 0 fail (không chạy nhóm test dịch cần</p>
-<p>mạng). Đã gõ thử trên TextEdit với bản Release: bản cũ ra "toan secroán",</p>
-<p>bản mới ra "toan secret s". Chưa gõ thử qua XKeyIM.</p>
-<p>Bump version lên 1.2.34 (20261226).</p>
-<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.34-20261226">Xem chi tiết trên GitHub</a></p>
+<p>Từ bản này, XKey dùng giấy phép GPL-3.0 thay cho MIT.</p>
+<p>Cảm ơn trinhquocviet đã đóng góp #347 và #348.</p>
+<p><a href="https://github.com/xmannv/xkey/releases/tag/v1.2.35-20261231">Xem chi tiết trên GitHub</a></p>
       ]]></description>
-      <pubDate>Sat, 26 Dec 2026 08:19:02 +0000</pubDate>
+      <pubDate>Thu, 31 Dec 2026 06:40:35 +0000</pubDate>
       <sparkle:minimumSystemVersion>12.0</sparkle:minimumSystemVersion>
-      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.34-20261226/XKey.dmg" sparkle:version="20261226" sparkle:shortVersionString="1.2.34" length="11803894" type="application/octet-stream" sparkle:edSignature="lnRV/prBHQNAVbctUT7aVzQzrozx0AwmZweR0uVfegnMfRV1fF+vMQI54SDdN5iYA5mhOaVZDCP1G/HlLKPeDQ==" />
+      <enclosure url="https://github.com/xmannv/xkey/releases/download/v1.2.35-20261231/XKey.dmg" sparkle:version="20261231" sparkle:shortVersionString="1.2.35" length="11835637" type="application/octet-stream" sparkle:edSignature="B0FYiU+QprLsF0tgjTnCYKkaxOeCA74IyT3jxplK3wcYMCjbs+cEHs4s8NSh3P0swfb7ED6Ix7M31ieE0bzECg==" />
     </item>
   </channel>
 </rss>
