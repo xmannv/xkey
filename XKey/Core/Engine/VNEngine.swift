@@ -1732,7 +1732,9 @@ class VNEngine {
         logCallback?("insertW: vowelCount=\(vowelCount), vowelStartIndex=\(vowelStartIndex), vowelEndIndex=\(vowelEndIndex)")
         
         // Remove ^ tone from all vowels
-        for i in vowelStartIndex...vowelEndIndex {
+        let vowelRange = vowelStartIndex...vowelEndIndex
+        let vowelsBeforeW = vowelRange.map { typingWord[$0] }
+        for i in vowelRange {
             typingWord[i] &= ~VNEngine.TONE_MASK
         }
         
@@ -1794,6 +1796,10 @@ class VNEngine {
                     hookState.code = UInt8(vDoNothing)
                     hookState.backspaceCount = 0
                     hookState.newCharCount = 0
+                    // Nothing is redrawn, so put back the ^ removed above ("sếa" + w).
+                    for (i, vowel) in zip(vowelRange, vowelsBeforeW) {
+                        typingWord[i] = vowel
+                    }
                     insertKey(keyCode: keyCode, isCaps: isCaps)
                     tempDisableKey = true
                     isChanged = false
@@ -2294,7 +2300,9 @@ class VNEngine {
                 if key == VietnameseData.KEY_N || key == VietnameseData.KEY_C ||
                    key == VietnameseData.KEY_I || key == VietnameseData.KEY_M ||
                    key == VietnameseData.KEY_P || key == VietnameseData.KEY_T {
-                    if i >= 2 && chr(i - 1) == VietnameseData.KEY_O && chr(i - 2) == VietnameseData.KEY_U {
+                    // The 'u' of "qu" belongs to the consonant and never takes a horn ("quởn").
+                    let isQuOnset = i >= 3 && chr(i - 3) == VietnameseData.KEY_Q
+                    if i >= 2 && !isQuOnset && chr(i - 1) == VietnameseData.KEY_O && chr(i - 2) == VietnameseData.KEY_U {
                         logCallback?("  → Found ưo+consonant pattern at i=\(i), key=\(key)")
                         let hasToneW1 = (typingWord[i - 1] & VNEngine.TONEW_MASK) != 0
                         let hasToneW2 = (typingWord[i - 2] & VNEngine.TONEW_MASK) != 0
