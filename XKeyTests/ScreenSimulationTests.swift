@@ -141,9 +141,10 @@ final class ScreenSimulationTests: XCTestCase {
         mutating func next(_ n: Int) -> Int { s = s &* 6364136223846793005 &+ 1442695040888963407; return Int(s >> 33) % n } }
 
     /// Over random input in every input method: the screen tracks the engine, and a
-    /// replacement never deletes a letter only to type the same letter back.
+    /// replacement never deletes a letter only to type the same letter back, nor injects
+    /// a key the OS could have typed itself.
     func testReplacementsAreMinimalFuzz() {
-        let keys = Array("aeiouydtsfrxjwbcghklmnpqv0123456789")
+        let keys = Array("aeiouydtsfrxjwzbcghklmnpqv[]0123456789")
         var problems: [String] = []
         for method in InputMethod.allCases {
             var rng = LCG(s: 0x5EED)
@@ -168,6 +169,8 @@ final class ScreenSimulationTests: XCTestCase {
                                               isUppercase: isUppercase)
                     screen.apply(r, keyChar: ch, engineOutput: emit(r))
                     let word = engine.getCurrentWord()
+                    // A bracket that forms no letter ends the word, so there is nothing to compare.
+                    if word.isEmpty, "[]".contains(ch) { break }
                     if screen.text != word {
                         problems.append("\(method) '\(typed)': screen='\(screen.text)' engine='\(word)'")
                         break
@@ -175,6 +178,10 @@ final class ScreenSimulationTests: XCTestCase {
                     if r.shouldConsume, r.backspaceCount > 0,
                        let deleted = before.suffix(r.backspaceCount).first, deleted == emit(r).first {
                         problems.append("\(method) '\(typed)': retyped '\(deleted)' of '\(before)'")
+                        break
+                    }
+                    if r.shouldConsume, r.backspaceCount == 0, emit(r) == String(ch) {
+                        problems.append("\(method) '\(typed)': injected plain key '\(ch)'")
                         break
                     }
                 }

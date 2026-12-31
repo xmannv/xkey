@@ -3361,8 +3361,7 @@ extension VNEngine {
         // The guard can rewrite hookState into a restore, so convert the live state.
         let result = keepingUnchangedPrefix(
             of: convertHookStateToResult(hookState, currentKeyCode: keyCode, currentCharacter: character, isUppercase: isUppercase),
-            displayedWord: displayedWord,
-            pressed: isUppercase ? Character(character.uppercased()) : character)
+            displayedWord: displayedWord, character: character, isUppercase: isUppercase)
         if restored {
             // Leave no vRestore behind: processWordBreak is called directly by the event
             // handlers (not through handleKeyEvent), and saveWord() skips saving when it
@@ -3387,9 +3386,10 @@ extension VNEngine {
     ///
     /// - Parameters:
     ///   - displayedWord: the buffer's processed data before this key, which mirrors the screen.
-    ///   - pressed: the character this key types when it is passed through.
+    ///   - character: the pressed key. Its uppercase form is compared as a String, because "ß"
+    ///     becomes "SS" and `Character("SS")` traps.
     private func keepingUnchangedPrefix(of result: ProcessResult, displayedWord: [UInt32],
-                                        pressed: Character) -> ProcessResult {
+                                        character: Character, isUppercase: Bool) -> ProcessResult {
         // A macro may delete text that is outside the word buffer.
         guard result.shouldConsume, hookState.code != UInt8(vReplaceMacro),
               result.backspaceCount > 0, result.backspaceCount <= displayedWord.count else { return result }
@@ -3403,7 +3403,7 @@ extension VNEngine {
         let backspaceCount = result.backspaceCount - kept
         let newCharacters = Array(result.newCharacters.dropFirst(kept))
         if backspaceCount == 0, newCharacters.count == 1,
-           newCharacters[0].unicode(codeTable: .unicode) == String(pressed) {
+           newCharacters[0].unicode(codeTable: .unicode) == (isUppercase ? character.uppercased() : String(character)) {
             return .doNothing
         }
         return ProcessResult(shouldConsume: true, backspaceCount: backspaceCount, newCharacters: newCharacters)
