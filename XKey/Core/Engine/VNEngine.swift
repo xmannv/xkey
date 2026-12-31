@@ -2484,7 +2484,9 @@ class VNEngine {
         // add TONEW_MASK to both to make "ươ"
         // BUT: Only apply this when there's an ending consonant (like "thương", "người")
         // Do NOT apply to words without ending consonant (like "thuở")
-        if vowelCount >= 2 {
+        // Only for exactly "uo": no Vietnamese rime is "ươu" + consonant, and checkMarkPosition
+        // would not redraw the added horn ("wourn": screen "ưỏun", buffer "ưởun").
+        if vowelCount == 2 {
             let v1Key = chr(vowelStartIndex)
             let v2Key = chr(vowelStartIndex + 1)
             let v1HasToneW = (typingWord[vowelStartIndex] & VNEngine.TONEW_MASK) != 0

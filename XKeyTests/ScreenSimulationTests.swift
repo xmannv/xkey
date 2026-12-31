@@ -91,6 +91,13 @@ final class ScreenSimulationTests: XCTestCase {
         }
     }
 
+    /// "ưou" + consonant is not Vietnamese: the ưo -> ươ auto-fix must leave it alone.
+    func testHornAutoFixSkipsThreeVowelGroup() {
+        for word in ["wourn", "wournil", "woufnc", "worumu"] {
+            assertInvariant(typing: word)
+        }
+    }
+
     /// With the wrong buffer ("qưởn") the dictionary rejected the word and undid it on space.
     func testQuonWithHookSurvivesDictionaryCheckOnSpace() {
         let engine = VNEngine()
