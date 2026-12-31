@@ -140,6 +140,56 @@ final class ScreenSimulationTests: XCTestCase {
     struct LCG { var s: UInt64
         mutating func next(_ n: Int) -> Int { s = s &* 6364136223846793005 &+ 1442695040888963407; return Int(s >> 33) % n } }
 
+    /// Over random input in every input method: the screen tracks the engine, and a
+    /// replacement never deletes a letter only to type the same letter back, nor injects
+    /// a key the OS could have typed itself.
+    func testReplacementsAreMinimalFuzz() {
+        let keys = Array("aeiouydtsfrxjwzbcghklmnpqv[]0123456789")
+        var problems: [String] = []
+        for method in InputMethod.allCases {
+            var rng = LCG(s: 0x5EED)
+            for iteration in 0..<1000 {
+                let engine = VNEngine()
+                var settings = VNEngine.EngineSettings()
+                settings.inputMethod = method
+                settings.spellCheckEnabled = iteration % 2 == 0
+                engine.updateSettings(settings)
+                var screen = Screen()
+                var typed = ""
+                for _ in 0..<(2 + rng.next(9)) {
+                    let key = keys[rng.next(keys.count)]
+                    let isUppercase = key.isLetter && rng.next(8) == 0
+                    let ch = isUppercase ? Character(key.uppercased()) : key
+                    // The host never sends word-break characters to processKey.
+                    if VNEngine.isWordBreak(character: ch, inputMethod: method) { continue }
+                    typed.append(ch)
+                    let before = screen.text
+                    let r = engine.processKey(character: ch,
+                                              keyCode: CGKeyCode(VietnameseData.keyCode(for: ch) ?? 0),
+                                              isUppercase: isUppercase)
+                    screen.apply(r, keyChar: ch, engineOutput: emit(r))
+                    let word = engine.getCurrentWord()
+                    // A bracket that forms no letter ends the word, so there is nothing to compare.
+                    if word.isEmpty, "[]".contains(ch) { break }
+                    if screen.text != word {
+                        problems.append("\(method) '\(typed)': screen='\(screen.text)' engine='\(word)'")
+                        break
+                    }
+                    if r.shouldConsume, r.backspaceCount > 0,
+                       let deleted = before.suffix(r.backspaceCount).first, deleted == emit(r).first {
+                        problems.append("\(method) '\(typed)': retyped '\(deleted)' of '\(before)'")
+                        break
+                    }
+                    if r.shouldConsume, r.backspaceCount == 0, emit(r) == String(ch) {
+                        problems.append("\(method) '\(typed)': injected plain key '\(ch)'")
+                        break
+                    }
+                }
+            }
+        }
+        XCTAssertTrue(problems.isEmpty, "\(problems.count) problems: \(problems.prefix(5))")
+    }
+
     /// One recorded divergence: screen.text != engine.getCurrentWord() right
     /// after processing `key`.
     private struct Divergence {

@@ -470,8 +470,8 @@ class VNEngineAdaptiveTests: XCTestCase {
             XCTAssertEqual(engine.getCurrentWord(), "hoa")
             let tone = engine.processKey(character: "1", keyCode: VietnameseData.KEY_1, isUppercase: false)
             XCTAssertTrue(tone.shouldConsume)
-            XCTAssertEqual(tone.backspaceCount, 2)
-            XCTAssertEqual(tone.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined(), "oá")
+            XCTAssertEqual(tone.backspaceCount, 1, "'o' does not change, so only 'a' is replaced")
+            XCTAssertEqual(tone.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined(), "á")
             XCTAssertEqual(engine.getCurrentWord(), "hoá")
         }
     }

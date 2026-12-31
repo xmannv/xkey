@@ -3190,6 +3190,77 @@ class VNEngineTests: XCTestCase {
         XCTAssertEqual(engine.getCurrentWord(), "ae1", "'ae' can never be Vietnamese in VNI")
     }
 
+    /// Types `keys` and returns every result that rewrote the screen (VNI unless told otherwise).
+    private func rewrites(typing keys: String, inputType: Int = 1) -> [(key: Character, backspaces: Int, text: String)] {
+        engine.reset()
+        engine.vInputType = inputType
+        return keys.compactMap { ch in
+            let result = engine.processKey(character: Character(ch.lowercased()),
+                                           keyCode: VietnameseData.keyCode(for: ch) ?? 0,
+                                           isUppercase: ch.isUppercase)
+            guard result.shouldConsume else { return nil }
+            return (ch, result.backspaceCount,
+                    result.newCharacters.map { $0.unicode(codeTable: .unicode) }.joined())
+        }
+    }
+
+    /// REGRESSION: once a word is proven non-Vietnamese the guard restores its raw keys.
+    /// When no mark was ever applied, the raw keys are what the screen already shows, so
+    /// deleting and retyping them is only a visible flash (~60 ms in a terminal).
+    func testEarlyLiteralGuard_UnmarkedWordIsNotRetyped() {
+        for spellCheck in [0, 1] {
+            engine.useSpellCheckingBefore = spellCheck == 1  // reset() restores vCheckSpelling from this
+            for word in ["kubernetes", "terminal", "password", "production", "screenshot", "world", "World", "KUBE"] {
+                let retyped = rewrites(typing: word)
+                XCTAssertTrue(retyped.isEmpty, "'\(word)' (spellCheck=\(spellCheck)) was retyped: \(retyped)")
+                XCTAssertEqual(engine.getCurrentWord(), word)
+            }
+        }
+    }
+
+    /// A replacement starts at the first letter that actually changes.
+    func testProcessKey_KeepsUnchangedLeadingLetters() {
+        let tone = rewrites(typing: "truong72")
+        XCTAssertEqual(tone.map(\.backspaces), [4, 3])
+        XCTAssertEqual(tone.map(\.text), ["ương", "ờng"], "'ư' is already on screen when the tone lands on 'ơ'")
+        XCTAssertEqual(engine.getCurrentWord(), "trường")
+
+        let tilde = rewrites(typing: "nguyen64")
+        XCTAssertEqual(tilde.map(\.backspaces), [2, 2])
+        XCTAssertEqual(tilde.map(\.text), ["ên", "ễn"])
+        XCTAssertEqual(engine.getCurrentWord(), "nguyễn")
+
+        // Removing a mark rewrites from the first vowel too.
+        let removed = rewrites(typing: "truowngfz", inputType: 0).last
+        XCTAssertEqual(removed?.key, "z")
+        XCTAssertEqual(removed?.backspaces, 3)
+        XCTAssertEqual(removed?.text, "ơng", "'ư' is already on screen when the tone is removed")
+        XCTAssertEqual(engine.getCurrentWord(), "trương")
+    }
+
+    /// Nothing left to delete is not enough to pass a key through. "i40" shows "i" (0 removed
+    /// the tilde); d proves the word dead and restores "i4d", so the "4" must be typed too.
+    func testProcessKey_InjectsWhenMoreThanThePressedKeyIsMissing() {
+        engine.useSpellCheckingBefore = false  // reset() restores vCheckSpelling from this
+        let result = rewrites(typing: "i40d").last
+        XCTAssertEqual(result?.key, "d")
+        XCTAssertEqual(result?.backspaces, 0)
+        XCTAssertEqual(result?.text, "4d")
+        XCTAssertEqual(engine.getCurrentWord(), "i4d")
+    }
+
+    /// REGRESSION: "ß" (QWERTZ) uppercases to "SS", which does not fit in a Character.
+    /// Caps Lock marks it uppercase, so building that Character crashed the app.
+    func testProcessKey_MultiCharacterUppercaseDoesNotCrash() {
+        for inputType in 0...3 {
+            engine.reset()
+            engine.vInputType = inputType
+            _ = engine.processKey(character: "a", keyCode: VietnameseData.KEY_A, isUppercase: true)
+            let result = engine.processKey(character: "ß", keyCode: 27, isUppercase: true)
+            XCTAssertFalse(result.shouldConsume, "the OS types 'ß' itself")
+        }
+    }
+
     /// REGRESSION: normal typing proper-name abbreviations must allow uppercase Đ
     /// followed by an uppercase consonant (ĐL/ĐN) without restoring to raw DDL/DDN.
     /// Lowercase đl/đn still follow normal spell-check path (no uppercase bypass).

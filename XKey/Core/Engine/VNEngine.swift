@@ -3354,11 +3354,14 @@ extension VNEngine {
         // and the key being processed is not on screen yet, so this is the exact number
         // of characters a replacement may delete.
         let displayedBefore = buffer.count
+        let displayedWord = (0..<displayedBefore).map { typingWord[$0] }
         _ = handleKeyEvent(keyCode: keyCode, character: character, isUppercase: isUppercase, hasOtherModifier: false)
         let restored = applyEarlyLiteralGuard(keyCode: keyCode, character: character,
                                               isCaps: isUppercase, displayedBefore: displayedBefore)
         // The guard can rewrite hookState into a restore, so convert the live state.
-        let result = convertHookStateToResult(hookState, currentKeyCode: keyCode, currentCharacter: character, isUppercase: isUppercase)
+        let result = keepingUnchangedPrefix(
+            of: convertHookStateToResult(hookState, currentKeyCode: keyCode, currentCharacter: character, isUppercase: isUppercase),
+            displayedWord: displayedWord, character: character, isUppercase: isUppercase)
         if restored {
             // Leave no vRestore behind: processWordBreak is called directly by the event
             // handlers (not through handleKeyEvent), and saveWord() skips saving when it
@@ -3371,6 +3374,39 @@ extension VNEngine {
             hookState.extCode = 0
         }
         return result
+    }
+
+    /// Shrink a replacement to the part of the word that really changes.
+    ///
+    /// Why: the engine rewrites from the first vowel, or the whole word when it restores
+    /// raw keys, even if the leading letters stay the same ("trương" -> "trường" re-sent
+    /// "ư"; "ku" + b in VNI deleted "ku" and typed "kub"). Each needless backspace is
+    /// visible in slow targets: terminals wait 8 ms per backspace plus 25 ms before the
+    /// new text appears. When only the pressed key is left, the OS can type it itself.
+    ///
+    /// - Parameters:
+    ///   - displayedWord: the buffer's processed data before this key, which mirrors the screen.
+    ///   - character: the pressed key. Its uppercase form is compared as a String, because "ß"
+    ///     becomes "SS" and `Character("SS")` traps.
+    private func keepingUnchangedPrefix(of result: ProcessResult, displayedWord: [UInt32],
+                                        character: Character, isUppercase: Bool) -> ProcessResult {
+        // A macro may delete text that is outside the word buffer.
+        guard result.shouldConsume, hookState.code != UInt8(vReplaceMacro),
+              result.backspaceCount > 0, result.backspaceCount <= displayedWord.count else { return result }
+
+        let replaced = displayedWord.suffix(result.backspaceCount)
+        let kept = zip(replaced, result.newCharacters).prefix { old, new in
+            convertToVNCharacter(getCharacterCode(old)).unicode(codeTable: .unicode) == new.unicode(codeTable: .unicode)
+        }.count
+        guard kept > 0 else { return result }
+
+        let backspaceCount = result.backspaceCount - kept
+        let newCharacters = Array(result.newCharacters.dropFirst(kept))
+        if backspaceCount == 0, newCharacters.count == 1,
+           newCharacters[0].unicode(codeTable: .unicode) == (isUppercase ? character.uppercased() : String(character)) {
+            return .doNothing
+        }
+        return ProcessResult(shouldConsume: true, backspaceCount: backspaceCount, newCharacters: newCharacters)
     }
 
     // MARK: - Early literal guard
